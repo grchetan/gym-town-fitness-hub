@@ -1,0 +1,181 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+  --font-display: "Bebas Neue", sans-serif;
+  --font-sans: "Barlow", sans-serif;
+}
+
+:root {
+  --radius: 0.35rem;
+  --background: #09090b;
+  --foreground: #f4f4f6;
+  --card: #121217;
+  --card-foreground: #ffffff;
+  --primary: #ff5500;
+  --primary-foreground: #ffffff;
+  --secondary: #181822;
+  --secondary-foreground: #eaeaea;
+  --muted: #1e1e28;
+  --muted-foreground: #9ca3af;
+  --accent: #22c55e;
+  --accent-foreground: #022c22;
+  --destructive: #ef4444;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.07);
+  --ring: #ff5500;
+  --overlay: rgba(5, 5, 8, 0.88);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html {
+    scroll-behavior: smooth;
+    background-color: #09090b;
+    color: #f4f4f6;
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: 0.03em;
+    line-height: 0.95;
+  }
+}
+
+@utility text-stroke {
+  -webkit-text-stroke: 1.5px var(--color-primary);
+  color: transparent;
+}
+
+@utility text-stroke-white {
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.3);
+  color: transparent;
+}
+
+@utility skew-btn {
+  clip-path: polygon(7% 0, 100% 0, 93% 100%, 0 100%);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+
+  &:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 10px 25px -5px rgba(255, 85, 0, 0.4);
+  }
+}
+
+@utility marquee {
+  animation: marquee 22s linear infinite;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes kenburns {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1.04); }
+}
+
+@utility kenburns {
+  animation: kenburns 12s ease-in-out infinite alternate;
+}
+
+@utility glow-orange {
+  box-shadow: 0 0 35px -5px rgba(255, 85, 0, 0.35);
+}
+
+@utility glow-card {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+
+  &:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255, 85, 0, 0.45);
+    box-shadow: 0 12px 30px -8px rgba(255, 85, 0, 0.25), 0 0 0 1px rgba(255, 85, 0, 0.15);
+  }
+}
+
+/* Custom subtle interactive moving cursor */
+@media (pointer: fine) {
+  body.has-custom-cursor {
+    cursor: none;
+  }
+  body.has-custom-cursor a,
+  body.has-custom-cursor button,
+  body.has-custom-cursor input,
+  body.has-custom-cursor select,
+  body.has-custom-cursor textarea,
+  body.has-custom-cursor [role="button"] {
+    cursor: none;
+  }
+}
+
+.custom-cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  background-color: #ff5500;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 99999;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.2s ease;
+}
+
+.custom-cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(255, 85, 0, 0.4);
+  background: transparent;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 99998;
+  transform: translate(-50%, -50%);
+  transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              height 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.2s ease,
+              opacity 0.2s ease;
+}
+
+.custom-cursor-ring.hovering {
+  width: 42px;
+  height: 42px;
+  border-color: rgba(255, 85, 0, 0.75);
+  background: rgba(255, 85, 0, 0.04);
+}
