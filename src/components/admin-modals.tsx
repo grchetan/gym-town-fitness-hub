@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { X, Gift, RefreshCw, Edit3, Plus } from "lucide-react";
+import { X, Gift, RefreshCw, Edit3, Plus, MessageCircle, CheckCircle2, AlertCircle, Clock } from "lucide-react";
 import {
   type GymMember,
   type GymPlan,
+  type MessageLog,
+  addDaysToDateString,
   calculateExpiryDate,
   formatDisplayDate,
   formatInr,
@@ -11,6 +13,7 @@ import {
 import {
   addBonusDaysFn,
   renewMemberFn,
+  sendMemberWhatsAppFn,
   updateMemberFn,
   upsertPlanFn,
 } from "@/server/admin-fns";
@@ -28,7 +31,7 @@ export function RenewMemberModal({
   member: GymMember;
   plans: GymPlan[];
   onClose: () => void;
-  onDone: () => void;
+  onDone: (toastMsg: string) => void;
 }) {
   const activePlans = plans.filter((p) => p.active);
   const initialPlan = activePlans.find((p) => p.id === member.planId) ?? activePlans[0];
@@ -69,7 +72,7 @@ export function RenewMemberModal({
     try {
       const customName =
         customUnit === "months" ? `Custom (${parsedCustom} Months)` : `Custom (${parsedCustom} Days)`;
-      await renewMemberFn({
+      const res = await renewMemberFn({
         data: {
           memberId: member.id,
           planId: isCustom ? "custom" : plan.id,
@@ -83,7 +86,13 @@ export function RenewMemberModal({
           sendWhatsapp,
         },
       });
-      onDone();
+      const waStatus = res.log?.status;
+      const msg = !sendWhatsapp
+        ? `${member.name} renewed!`
+        : waStatus === "sent" || waStatus === "queued"
+          ? `${member.name} renewed & WhatsApp receipt sent!`
+          : `${member.name} renewed (WA ${waStatus || "failed"}: ${res.log?.error || "check bot"})`;
+      onDone(msg);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Renew failed");
     } finally {
@@ -221,14 +230,14 @@ export function RenewMemberModal({
           <strong className="font-display text-lg text-white">{formatDisplayDate(previewExpiry)}</strong>
         </div>
 
-        <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
+        <label className="flex items-center gap-2.5 text-xs text-zinc-200 cursor-pointer rounded-xl border border-zinc-800 bg-[#18181f] p-3">
           <input
             type="checkbox"
             checked={sendWhatsapp}
             onChange={(e) => setSendWhatsapp(e.target.checked)}
             className="h-4 w-4 accent-orange-500"
           />
-          Send renewal confirmation on WhatsApp
+          <span>Auto-send <strong>Renewal + Payment Receipt</strong> on WhatsApp immediately</span>
         </label>
 
         {error && <p className="text-xs text-rose-400">{error}</p>}
@@ -253,16 +262,25 @@ export function BonusDaysModal({
 }: {
   member: GymMember;
   onClose: () => void;
-  onDone: () => void;
+  onDone: (toastMsg: string) => void;
 }) {
   const [days, setDays] = useState("5");
+  const [notifyWhatsapp, setNotifyWhatsapp] = useState(true);
   const [loading, setLoading] = useState(false);
 
   async function apply(extraDays: number) {
     setLoading(true);
     try {
-      await addBonusDaysFn({ data: { memberId: member.id, extraDays } });
-      onDone();
+      const res = await addBonusDaysFn({
+        data: { memberId: member.id, extraDays, notifyWhatsapp },
+      });
+      const waStatus = res.log?.status;
+      const msg = !notifyWhatsapp
+        ? `Added +${extraDays} bonus days to ${member.name}`
+        : waStatus === "sent" || waStatus === "queued"
+          ? `+${extraDays} bonus days added & WhatsApp sent!`
+          : `+${extraDays} bonus days added (WA ${waStatus || "offline"})`;
+      onDone(msg);
     } finally {
       setLoading(false);
     }
@@ -318,6 +336,16 @@ export function BonusDaysModal({
             Add Days
           </button>
         </div>
+
+        <label className="flex items-center gap-2.5 rounded-xl border border-zinc-800 bg-[#18181f] p-3 text-xs text-zinc-200 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={notifyWhatsapp}
+            onChange={(e) => setNotifyWhatsapp(e.target.checked)}
+            className="h-4 w-4 accent-orange-500"
+          />
+          <span>Auto-notify member on WhatsApp about Bonus Days</span>
+        </label>
       </div>
     </div>
   );
@@ -561,6 +589,156 @@ export function EditPlanModal({
           <span>{loading ? "Saving..." : "Save Plan & Update Site"}</span>
         </button>
       </form>
+    </div>
+  );
+}
+
+export function MemberHistoryModal({
+  member,
+  logs,
+  onClose,
+  onSent,
+}: {
+  member: GymMember;
+  logs: MessageLog[];
+  onClose: () => void;
+  onSent: (msg: string) => void;
+}) {
+  const [sending, setSending] = useState<"welcome" | "reminder" | null>(null);
+  const scheduledReminderDate = addDaysToDateString(member.expiryDate, -1);
+
+  async function trigger(kind: "welcome" | "reminder") {
+    setSending(kind);
+    try {
+      const res = await sendMemberWhatsAppFn({ data: { memberId: member.id, kind } });
+      onSent(
+        res.log.status === "sent" || res.log.status === "queued"
+          ? `${kind === "welcome" ? "Welcome" : "Reminder"} sent to ${member.name}!`
+          : `WhatsApp ${res.log.status}: ${res.log.error || "Check bot"}`,
+      );
+    } finally {
+      setSending(null);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4 backdrop-blur-sm">
+      <div className="w-full max-w-xl rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-[#111116] p-5 sm:p-6 space-y-4 max-h-[90dvh] flex flex-col">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
+              Member WhatsApp Timeline
+            </p>
+            <h3 className="font-display text-2xl text-white">{member.name}</h3>
+            <p className="text-xs text-zinc-400">+{member.phone} · {member.planName}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-zinc-800 bg-[#18181f] p-2 text-zinc-400 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Status Summary Pills */}
+        <div className="grid grid-cols-2 gap-2.5 text-xs">
+          <div className="rounded-xl border border-zinc-800 bg-[#18181f] p-3">
+            <p className="text-[10px] uppercase tracking-wider text-zinc-500">Welcome Msg</p>
+            {member.welcomeSentAt ? (
+              <p className="mt-1 flex items-center gap-1.5 font-semibold text-emerald-400">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>Sent {new Date(member.welcomeSentAt).toLocaleDateString("en-IN")}</span>
+              </p>
+            ) : (
+              <p className="mt-1 flex items-center gap-1.5 text-zinc-400">
+                <Clock className="h-3.5 w-3.5 shrink-0" /> Not sent yet
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-zinc-800 bg-[#18181f] p-3">
+            <p className="text-[10px] uppercase tracking-wider text-zinc-500">Expiry Reminder</p>
+            {member.reminderSentForExpiry === member.expiryDate ? (
+              <p className="mt-1 flex items-center gap-1.5 font-semibold text-emerald-400">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>Reminder Sent</span>
+              </p>
+            ) : (
+              <p className="mt-1 flex items-center gap-1.5 text-amber-300">
+                <Clock className="h-3.5 w-3.5 shrink-0" />
+                <span>Auto: {formatDisplayDate(scheduledReminderDate)}</span>
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* History List */}
+        <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 min-h-[160px]">
+          {logs.length === 0 ? (
+            <div className="rounded-xl border border-zinc-800/80 bg-[#0c0c10] p-6 text-center text-xs text-zinc-500">
+              No WhatsApp messages recorded for {member.name} yet.
+            </div>
+          ) : (
+            logs.map((log) => (
+              <div
+                key={log.id}
+                className="rounded-xl border border-zinc-800 bg-[#0c0c10] p-3.5 text-xs space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold uppercase tracking-wider text-[11px] text-zinc-200">
+                    {log.type.replace("_", " ")}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                      log.status === "sent" || log.status === "queued"
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : log.status === "bot_offline"
+                          ? "bg-amber-500/15 text-amber-300"
+                          : "bg-rose-500/15 text-rose-300"
+                    }`}
+                  >
+                    {log.status}
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-300 whitespace-pre-line leading-relaxed bg-[#14141b] rounded-lg p-2.5 border border-zinc-800/60">
+                  {log.message}
+                </p>
+                {log.error && (
+                  <p className="flex items-center gap-1 text-[11px] text-amber-300">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {log.error}
+                  </p>
+                )}
+                <p className="text-[10px] text-zinc-500">
+                  {new Date(log.createdAt).toLocaleString("en-IN")}
+                </p>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Manual Trigger Buttons */}
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-zinc-800">
+          <button
+            type="button"
+            disabled={sending !== null}
+            onClick={() => void trigger("welcome")}
+            className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-[#18181f] py-2.5 text-xs font-bold text-zinc-100 hover:border-orange-500"
+          >
+            <MessageCircle className="h-3.5 w-3.5 text-orange-400" />
+            <span>{sending === "welcome" ? "Sending..." : "Send Welcome Now"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={sending !== null}
+            onClick={() => void trigger("reminder")}
+            className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 py-2.5 text-xs font-bold text-white"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            <span>{sending === "reminder" ? "Sending..." : "Send Reminder Now"}</span>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

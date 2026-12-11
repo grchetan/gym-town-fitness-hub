@@ -36,8 +36,8 @@ import {
   updateSettings,
   upsertPlan,
 } from "./db";
-import { runDailyExpiryReminders } from "./reminders";
 import {
+  buildBonusMessage,
   buildMemberExpiryReminder,
   buildRenewalMessage,
   buildWelcomeMessage,
@@ -46,6 +46,7 @@ import {
   logoutBotSession,
   sendWhatsAppViaBot,
 } from "./whatsapp";
+import { ensureLocalReminderScheduler, maybeAutoCheckReminders, runDailyExpiryReminders } from "./reminders";
 
 // ---------- Public ----------
 
@@ -116,10 +117,12 @@ export const logoutAllDevicesFn = createServerFn({ method: "POST" }).handler(asy
 export const getDashboardDataFn = createServerFn({ method: "GET" }).handler(
   async (): Promise<DashboardData> => {
     await requireOwnerSession();
+    ensureLocalReminderScheduler();
+    await maybeAutoCheckReminders();
     const [members, plans, logs, settings, dates] = await Promise.all([
       listMembers(),
       listPlans(false),
-      listMessageLogs(60),
+      listMessageLogs(250),
       getSettings(),
       getTodayAndTomorrowIst(),
     ]);
@@ -243,6 +246,8 @@ export const renewMemberFn = createServerFn({ method: "POST" })
       bonusDays: data.bonusDays,
       expiryDate: newExpiry,
       reminderSentForExpiry: null,
+      reminderSentAt: null,
+      lastRenewedAt: new Date().toISOString(),
     });
 
     if (!updated) throw new Error("Failed to renew member");
@@ -269,6 +274,7 @@ export const addBonusDaysFn = createServerFn({ method: "POST" })
     z.object({
       memberId: z.string().min(1),
       extraDays: z.number().int().min(1).max(180),
+      notifyWhatsapp: z.boolean().default(true),
     }),
   )
   .handler(async ({ data }) => {
@@ -281,8 +287,24 @@ export const addBonusDaysFn = createServerFn({ method: "POST" })
       bonusDays: existing.bonusDays + data.extraDays,
       expiryDate: newExpiry,
       reminderSentForExpiry: null,
+      reminderSentAt: null,
     });
-    return { member: updated };
+
+    let log = null;
+    if (updated && data.notifyWhatsapp) {
+      const settings = await getSettings();
+      const msg = buildBonusMessage(updated, data.extraDays, settings.gymName);
+      log = await sendWhatsAppViaBot({
+        to: updated.phone,
+        message: msg,
+        memberId: updated.id,
+        memberName: updated.name,
+        type: "bonus",
+        instant: true,
+      });
+    }
+
+    return { member: updated, log };
   });
 
 export const updateMemberFn = createServerFn({ method: "POST" })
@@ -350,6 +372,17 @@ export const sendMemberWhatsAppFn = createServerFn({ method: "POST" })
       type: data.kind === "welcome" ? "welcome" : "expiry_reminder",
       instant: true,
     });
+
+    if (log.status === "sent" || log.status === "queued") {
+      if (data.kind === "welcome") {
+        await updateMember(member.id, { welcomeSentAt: new Date().toISOString() });
+      } else {
+        await updateMember(member.id, {
+          reminderSentForExpiry: member.expiryDate,
+          reminderSentAt: new Date().toISOString(),
+        });
+      }
+    }
 
     return { log };
   });

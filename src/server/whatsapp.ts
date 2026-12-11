@@ -2,6 +2,7 @@ import "./env";
 import {
   type GymMember,
   type MessageLog,
+  addDaysToDateString,
   formatDisplayDate,
   formatInr,
   normalizeIndianPhone,
@@ -29,6 +30,7 @@ export function isBotConfigured(): boolean {
 
 export function buildWelcomeMessage(member: GymMember, gymName: string): string {
   const bonusLine = member.bonusDays > 0 ? `\n🎁 *Bonus Days:* +${member.bonusDays} Extra Days` : "";
+  const reminderDate = addDaysToDateString(member.expiryDate, -1);
   return [
     `🏋️‍♂️ *Welcome to ${gymName}!*`,
     ``,
@@ -41,23 +43,40 @@ export function buildWelcomeMessage(member: GymMember, gymName: string): string 
     `• *Start Date:* ${formatDisplayDate(member.startDate)}${bonusLine}`,
     `• *Valid Till:* *${formatDisplayDate(member.expiryDate)}*`,
     ``,
-    `⏰ We will automatically remind you 1 day before your plan ends.`,
+    `⏰ Auto-reminder scheduled for *${formatDisplayDate(reminderDate)}* (1 day prior).`,
     `📍 Vijay Nagar, Indore · Let's crush your fitness goals! 💪`,
   ].join("\n");
 }
 
 export function buildRenewalMessage(member: GymMember, gymName: string): string {
   const bonusLine = member.bonusDays > 0 ? `\n🎁 *Bonus Days:* +${member.bonusDays} Extra Days` : "";
+  const reminderDate = addDaysToDateString(member.expiryDate, -1);
   return [
     `🔥 *Membership Renewed — ${gymName}*`,
     ``,
-    `Hi *${member.name}*, thank you for continuing your fitness journey with us!`,
+    `Hi *${member.name}*, your payment is received & membership has been renewed!`,
     ``,
+    `🧾 *Renewal Receipt:*`,
     `• *Plan:* ${member.planName}`,
     `• *Paid Amount:* ${formatInr(member.amountPaid)} (${member.paymentMode})${bonusLine}`,
-    `• *New Valid Till:* *${formatDisplayDate(member.expiryDate)}*`,
+    `• *Valid From:* ${formatDisplayDate(member.startDate)}`,
+    `• *New Expiry Date:* *${formatDisplayDate(member.expiryDate)}*`,
     ``,
+    `⏰ Next renewal reminder: *${formatDisplayDate(reminderDate)}*.`,
     `Keep training hard! 💪`,
+  ].join("\n");
+}
+
+export function buildBonusMessage(member: GymMember, extraDays: number, gymName: string): string {
+  return [
+    `🎁 *Bonus Days Credited — ${gymName}*`,
+    ``,
+    `Hi *${member.name}*,`,
+    `You have received *+${extraDays} Bonus Days* on your active *${member.planName}* membership!`,
+    ``,
+    `• *Updated Valid Till:* *${formatDisplayDate(member.expiryDate)}*`,
+    ``,
+    `See you on the gym floor! 💪`,
   ].join("\n");
 }
 

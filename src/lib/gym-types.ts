@@ -30,7 +30,9 @@ export interface GymMember {
   expiryDate: string; // YYYY-MM-DD (IST)
   notes: string;
   reminderSentForExpiry: string | null;
+  reminderSentAt?: string | null;
   welcomeSentAt: string | null;
+  lastRenewedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -40,7 +42,7 @@ export interface MessageLog {
   memberId: string | null;
   memberName: string;
   phone: string;
-  type: "welcome" | "renewal" | "expiry_reminder" | "owner_alert" | "manual";
+  type: "welcome" | "renewal" | "expiry_reminder" | "owner_alert" | "bonus" | "manual";
   status: "sent" | "failed" | "queued" | "bot_offline";
   message: string;
   error: string | null;

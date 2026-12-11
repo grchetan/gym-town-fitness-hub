@@ -176,8 +176,14 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
             Auto Reminder Date:{" "}
             <strong className="text-zinc-100">
               {formatDisplayDate(addDaysToDateString(member.expiryDate, -1))}
-            </strong>
+            </strong>{" "}
+            (1 day prior)
           </p>
+          {welcomeLog?.message && (
+            <p className="mt-2 rounded-lg border border-zinc-800 bg-[#111116] p-2.5 text-[11px] text-zinc-300 whitespace-pre-line">
+              {welcomeLog.message}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3">

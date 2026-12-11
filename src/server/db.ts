@@ -186,11 +186,16 @@ async function ensurePgSchema(): Promise<postgres.Sql> {
       expiry_date TEXT NOT NULL,
       notes TEXT NOT NULL DEFAULT '',
       reminder_sent_for_expiry TEXT,
+      reminder_sent_at TEXT,
       welcome_sent_at TEXT,
+      last_renewed_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
   `;
+
+  await sql`ALTER TABLE gym_members ADD COLUMN IF NOT EXISTS reminder_sent_at TEXT;`;
+  await sql`ALTER TABLE gym_members ADD COLUMN IF NOT EXISTS last_renewed_at TEXT;`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS gym_settings (
@@ -315,7 +320,9 @@ function mapPgMember(row: Record<string, unknown>): GymMember {
     expiryDate: String(row["expiry_date"]),
     notes: String(row["notes"] ?? ""),
     reminderSentForExpiry: row["reminder_sent_for_expiry"] ? String(row["reminder_sent_for_expiry"]) : null,
+    reminderSentAt: row["reminder_sent_at"] ? String(row["reminder_sent_at"]) : null,
     welcomeSentAt: row["welcome_sent_at"] ? String(row["welcome_sent_at"]) : null,
+    lastRenewedAt: row["last_renewed_at"] ? String(row["last_renewed_at"]) : null,
     createdAt: String(row["created_at"]),
     updatedAt: String(row["updated_at"]),
   };
@@ -430,7 +437,14 @@ export async function getMemberById(id: string): Promise<GymMember | null> {
 export async function createMember(
   input: Omit<
     GymMember,
-    "id" | "expiryDate" | "reminderSentForExpiry" | "welcomeSentAt" | "createdAt" | "updatedAt"
+    | "id"
+    | "expiryDate"
+    | "reminderSentForExpiry"
+    | "reminderSentAt"
+    | "welcomeSentAt"
+    | "lastRenewedAt"
+    | "createdAt"
+    | "updatedAt"
   >,
 ): Promise<GymMember> {
   const nowIso = new Date().toISOString();
@@ -445,7 +459,9 @@ export async function createMember(
     id: randomUUID(),
     expiryDate,
     reminderSentForExpiry: null,
+    reminderSentAt: null,
     welcomeSentAt: null,
+    lastRenewedAt: null,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -462,12 +478,13 @@ export async function createMember(
     INSERT INTO gym_members (
       id, name, phone, batch, plan_id, plan_name, amount_paid, payment_mode,
       start_date, duration_months, duration_days, bonus_days, expiry_date, notes,
-      reminder_sent_for_expiry, welcome_sent_at, created_at, updated_at
+      reminder_sent_for_expiry, reminder_sent_at, welcome_sent_at, last_renewed_at, created_at, updated_at
     ) VALUES (
       ${member.id}, ${member.name}, ${member.phone}, ${member.batch}, ${member.planId},
       ${member.planName}, ${member.amountPaid}, ${member.paymentMode}, ${member.startDate},
       ${member.durationMonths}, ${member.durationDays}, ${member.bonusDays}, ${member.expiryDate},
-      ${member.notes}, ${member.reminderSentForExpiry}, ${member.welcomeSentAt},
+      ${member.notes}, ${member.reminderSentForExpiry}, ${member.reminderSentAt ?? null},
+      ${member.welcomeSentAt}, ${member.lastRenewedAt ?? null},
       ${member.createdAt}, ${member.updatedAt}
     );
   `;
@@ -512,7 +529,9 @@ export async function updateMember(id: string, patch: Partial<GymMember>): Promi
       expiry_date = ${updated.expiryDate},
       notes = ${updated.notes},
       reminder_sent_for_expiry = ${updated.reminderSentForExpiry},
+      reminder_sent_at = ${updated.reminderSentAt ?? null},
       welcome_sent_at = ${updated.welcomeSentAt},
+      last_renewed_at = ${updated.lastRenewedAt ?? null},
       updated_at = ${updated.updatedAt}
     WHERE id = ${id};
   `;
@@ -590,7 +609,7 @@ export async function appendMessageLog(
   if (!isPostgresConfigured()) {
     const db = readLocalDb();
     db.logs.unshift(log);
-    db.logs = db.logs.slice(0, 150);
+    db.logs = db.logs.slice(0, 400);
     writeLocalDb(db);
     return log;
   }
@@ -603,7 +622,7 @@ export async function appendMessageLog(
   return log;
 }
 
-export async function listMessageLogs(limit = 50): Promise<MessageLog[]> {
+export async function listMessageLogs(limit = 200): Promise<MessageLog[]> {
   if (!isPostgresConfigured()) {
     return readLocalDb().logs.slice(0, limit);
   }

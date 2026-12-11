@@ -24,11 +24,16 @@ import {
   X,
   ExternalLink,
   Phone,
+  History,
+  CheckCircle2,
+  Clock,
 } from "lucide-react";
 import {
   type DashboardData,
   type GymMember,
   type GymPlan,
+  type MessageLog,
+  addDaysToDateString,
   formatDisplayDate,
   formatInr,
   getMemberExpiryStatus,
@@ -54,6 +59,7 @@ import {
   BonusDaysModal,
   EditMemberModal,
   EditPlanModal,
+  MemberHistoryModal,
   RenewMemberModal,
 } from "@/components/admin-modals";
 
@@ -87,6 +93,7 @@ function AdminDashboardPage() {
   const [renewTarget, setRenewTarget] = useState<GymMember | null>(null);
   const [bonusTarget, setBonusTarget] = useState<GymMember | null>(null);
   const [editTarget, setEditTarget] = useState<GymMember | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<GymMember | null>(null);
   const [planModal, setPlanModal] = useState<{ open: boolean; plan: GymPlan | null }>({
     open: false,
     plan: null,
@@ -205,6 +212,18 @@ function AdminDashboardPage() {
       return true;
     });
   }, [data, search, filter]);
+
+  const logsByMemberId = useMemo(() => {
+    const map = new Map<string, MessageLog[]>();
+    if (!data) return map;
+    for (const log of data.logs) {
+      if (!log.memberId) continue;
+      const list = map.get(log.memberId) ?? [];
+      list.push(log);
+      map.set(log.memberId, list);
+    }
+    return map;
+  }, [data]);
 
   async function copyQuickAddLink() {
     const url = `${window.location.origin}/admin/add`;
@@ -642,10 +661,67 @@ function AdminDashboardPage() {
                           <p className="text-[10px] uppercase tracking-wider text-zinc-500">Expires On</p>
                           <p className="mt-0.5 font-semibold text-white">{formatDisplayDate(m.expiryDate)}</p>
                           <p className="text-[10px] text-zinc-400 truncate">
-                            {m.reminderSentForExpiry === m.expiryDate ? "✓ Reminded" : "Auto-remind 1d prior"}
+                            1d prior: {formatDisplayDate(addDaysToDateString(m.expiryDate, -1))}
                           </p>
                         </div>
                       </div>
+
+                      {/* Per-Member WhatsApp Automation Status */}
+                      {(() => {
+                        const memberLogs = logsByMemberId.get(m.id) ?? [];
+                        const hasSentWelcome =
+                          Boolean(m.welcomeSentAt) ||
+                          memberLogs.some((l) => l.type === "welcome" && (l.status === "sent" || l.status === "queued"));
+                        const hasSentReminder =
+                          m.reminderSentForExpiry === m.expiryDate ||
+                          memberLogs.some(
+                            (l) => l.type === "expiry_reminder" && (l.status === "sent" || l.status === "queued"),
+                          );
+                        const lastLog = memberLogs[0];
+
+                        return (
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${
+                                  hasSentWelcome
+                                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                    : "border-zinc-800 bg-[#18181f] text-zinc-400"
+                                }`}
+                              >
+                                {hasSentWelcome ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                                {hasSentWelcome ? "Welcome Sent" : "Welcome Pending"}
+                              </span>
+
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${
+                                  hasSentReminder
+                                    ? "border-sky-500/30 bg-sky-500/10 text-sky-300"
+                                    : "border-zinc-800 bg-[#18181f] text-zinc-400"
+                                }`}
+                              >
+                                {hasSentReminder ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                                {hasSentReminder
+                                  ? "Reminder Sent"
+                                  : `Auto-Remind: ${formatDisplayDate(addDaysToDateString(m.expiryDate, -1))}`}
+                              </span>
+
+                              {m.lastRenewedAt && (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 text-orange-300">
+                                  <CheckCircle2 className="h-3 w-3" /> Renewed
+                                </span>
+                              )}
+                            </div>
+
+                            {lastLog && (
+                              <p className="text-[11px] text-zinc-400 truncate">
+                                Last WA: <span className="text-zinc-200 uppercase">{lastLog.type.replace("_", " ")}</span>{" "}
+                                ({lastLog.status}) · {new Date(lastLog.createdAt).toLocaleString("en-IN")}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       {m.notes && <p className="text-xs text-zinc-400 italic">Note: {m.notes}</p>}
 
@@ -667,6 +743,15 @@ function AdminDashboardPage() {
                         >
                           <Gift className="h-3.5 w-3.5" />
                           <span>+Bonus</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setHistoryTarget(m)}
+                          className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#18181f] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-orange-500/50 hover:text-white"
+                        >
+                          <History className="h-3.5 w-3.5 text-orange-400" />
+                          <span>History ({(logsByMemberId.get(m.id) ?? []).length})</span>
                         </button>
 
                         <button
@@ -1055,7 +1140,13 @@ function AdminDashboardPage() {
               plans={data.plans}
               compact
               onClose={() => setShowAddModal(false)}
-              onAdded={() => {
+              onAdded={(member, log) => {
+                const ok = log?.status === "sent" || log?.status === "queued";
+                showToast(
+                  ok
+                    ? `${member.name} added & Welcome WhatsApp sent!`
+                    : `${member.name} saved (WA: ${log?.status || "skipped"})`,
+                );
                 void refreshDashboard();
               }}
             />
@@ -1068,9 +1159,9 @@ function AdminDashboardPage() {
           member={renewTarget}
           plans={data.plans}
           onClose={() => setRenewTarget(null)}
-          onDone={() => {
+          onDone={(msg) => {
             setRenewTarget(null);
-            showToast("Membership renewed!");
+            showToast(msg);
             void refreshDashboard();
           }}
         />
@@ -1080,9 +1171,21 @@ function AdminDashboardPage() {
         <BonusDaysModal
           member={bonusTarget}
           onClose={() => setBonusTarget(null)}
-          onDone={() => {
+          onDone={(msg) => {
             setBonusTarget(null);
-            showToast("Bonus days added!");
+            showToast(msg);
+            void refreshDashboard();
+          }}
+        />
+      )}
+
+      {historyTarget && (
+        <MemberHistoryModal
+          member={historyTarget}
+          logs={logsByMemberId.get(historyTarget.id) ?? []}
+          onClose={() => setHistoryTarget(null)}
+          onSent={(msg) => {
+            showToast(msg);
             void refreshDashboard();
           }}
         />

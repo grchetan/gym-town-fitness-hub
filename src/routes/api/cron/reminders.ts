@@ -17,7 +17,9 @@ export const Route = createFileRoute("/api/cron/reminders")({
 
         if (expected) {
           const authHeader = request.headers.get("authorization") || "";
-          const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+          const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+          const querySecret = new URL(request.url).searchParams.get("secret")?.trim() || "";
+          const token = bearerToken || querySecret;
           if (!token || !safeCompare(token, expected)) {
             return new Response(JSON.stringify({ ok: false, error: "Unauthorized" }), {
               status: 401,

@@ -17,6 +17,9 @@ export interface ReminderRunSummary {
   details: Array<{ memberId: string; name: string; phone: string; status: string }>;
 }
 
+let lastAutoCheckAt = 0;
+let localSchedulerStarted = false;
+
 export async function runDailyExpiryReminders(forceAllTomorrow = false): Promise<ReminderRunSummary> {
   const settings = await getSettings();
   const members = await listMembers();
@@ -49,7 +52,10 @@ export async function runDailyExpiryReminders(forceAllTomorrow = false): Promise
 
       if (log.status === "sent" || log.status === "queued") {
         sentCount++;
-        await updateMember(member.id, { reminderSentForExpiry: member.expiryDate });
+        await updateMember(member.id, {
+          reminderSentForExpiry: member.expiryDate,
+          reminderSentAt: new Date().toISOString(),
+        });
       } else {
         failedCount++;
       }
@@ -67,7 +73,7 @@ export async function runDailyExpiryReminders(forceAllTomorrow = false): Promise
   if (
     settings.autoReminderEnabled &&
     settings.ownerWhatsapp &&
-    (dueMembers.length > 0 || expiringToday.length > 0)
+    dueMembers.length > 0
   ) {
     const summaryText = buildOwnerExpirySummary(dueMembers, expiringToday, settings.gymName);
     const ownerLog = await sendWhatsAppViaBot({
@@ -90,4 +96,31 @@ export async function runDailyExpiryReminders(forceAllTomorrow = false): Promise
     ownerAlertSent,
     details,
   };
+}
+
+/**
+ * Throttled background check so even without external cron hitting localhost,
+ * opening dashboard or local dev server running past 9 AM IST auto-triggers reminders.
+ */
+export async function maybeAutoCheckReminders(): Promise<void> {
+  const now = Date.now();
+  if (now - lastAutoCheckAt < 15 * 60 * 1000) return;
+  lastAutoCheckAt = now;
+
+  try {
+    const istHour = new Date(now + 5.5 * 60 * 60 * 1000).getUTCHours();
+    if (istHour >= 9) {
+      await runDailyExpiryReminders(false);
+    }
+  } catch {
+    // Non-fatal background check
+  }
+}
+
+export function ensureLocalReminderScheduler(): void {
+  if (localSchedulerStarted || process.env["VERCEL"]) return;
+  localSchedulerStarted = true;
+  setInterval(() => {
+    void maybeAutoCheckReminders();
+  }, 15 * 60 * 1000);
 }
