@@ -7,6 +7,7 @@ import {
   Sparkles,
   UserPlus,
   AlertCircle,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   type GymMember,
@@ -24,9 +25,10 @@ interface QuickAddFormProps {
   plans: GymPlan[];
   onAdded?: (member: GymMember, welcomeLog: MessageLog | null) => void;
   compact?: boolean;
+  onClose?: () => void;
 }
 
-export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormProps) {
+export function QuickAddForm({ plans, onAdded, compact = false, onClose }: QuickAddFormProps) {
   const activePlans = useMemo(() => plans.filter((p) => p.active), [plans]);
   const initialPlan = activePlans[0] ?? plans[0];
 
@@ -37,7 +39,11 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
   const [amountPaid, setAmountPaid] = useState<string>(String(initialPlan?.price ?? 1000));
   const [paymentMode, setPaymentMode] = useState<"UPI" | "Cash" | "Card">("UPI");
   const [startDate, setStartDate] = useState<string>(() => getIstDateString(0));
-  const [customDays, setCustomDays] = useState<string>("30");
+
+  // Custom duration supports both Months (e.g. 2M, 5M) and Days (e.g. 15d, 45d)
+  const [customUnit, setCustomUnit] = useState<"months" | "days">("months");
+  const [customValue, setCustomValue] = useState<string>("5");
+
   const [bonusDays, setBonusDays] = useState<string>(String(initialPlan?.bonusDays ?? 0));
   const [notes, setNotes] = useState("");
   const [sendWelcome, setSendWelcome] = useState(true);
@@ -52,8 +58,18 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
   const selectedPlan = activePlans.find((p) => p.id === selectedPlanId) ?? null;
   const isCustom = selectedPlanId === "custom" || !selectedPlan;
 
-  const durationMonths = isCustom ? null : selectedPlan.durationMonths;
-  const durationDays = isCustom ? Math.max(1, Number(customDays) || 30) : selectedPlan.durationDays;
+  const parsedCustomNum = Math.max(1, Number(customValue) || 1);
+  const durationMonths = isCustom
+    ? customUnit === "months"
+      ? Math.min(36, parsedCustomNum)
+      : null
+    : selectedPlan.durationMonths;
+  const durationDays = isCustom
+    ? customUnit === "months"
+      ? parsedCustomNum * 30
+      : Math.min(1095, parsedCustomNum)
+    : selectedPlan.durationDays;
+
   const parsedBonus = Math.max(0, Number(bonusDays) || 0);
 
   const previewExpiry = useMemo(
@@ -77,13 +93,18 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
     setError("");
     setSubmitting(true);
     try {
+      const customPlanLabel =
+        customUnit === "months"
+          ? `Custom (${parsedCustomNum} ${parsedCustomNum === 1 ? "Month" : "Months"})`
+          : `Custom (${parsedCustomNum} Days)`;
+
       const res = await addMemberFn({
         data: {
           name: name.trim(),
           phone: phone.trim(),
           batch,
           planId: isCustom ? "custom" : selectedPlan.id,
-          planName: isCustom ? `Custom (${durationDays} Days)` : selectedPlan.name,
+          planName: isCustom ? customPlanLabel : selectedPlan.name,
           amountPaid: Math.max(0, Number(amountPaid) || 0),
           paymentMode,
           startDate,
@@ -107,7 +128,8 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
   }
 
   const inputClass =
-    "w-full rounded-xl border border-white/10 bg-[#16161d] px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none focus:border-primary focus:ring-1 focus:ring-primary";
+    "w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition-colors focus:border-orange-500 focus:ring-1 focus:ring-orange-500/40";
+  const labelClass = "mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400";
 
   if (result) {
     const { member, welcomeLog } = result;
@@ -115,29 +137,29 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
     const fallbackText = `Welcome to Gym Town Fitness Hub, ${member.name}! Your ${member.planName} plan (${formatInr(member.amountPaid)}) is active from ${formatDisplayDate(member.startDate)} to ${formatDisplayDate(member.expiryDate)}.`;
 
     return (
-      <div className="rounded-2xl border border-emerald-500/30 bg-[#121217] p-6 sm:p-8 space-y-5">
-        <div className="flex items-start gap-3">
+      <div className="rounded-2xl border border-emerald-500/30 bg-[#111116] p-6 sm:p-7 space-y-5">
+        <div className="flex items-start gap-3.5">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
             <CheckCircle2 className="h-6 w-6" />
           </div>
           <div>
             <h3 className="font-display text-3xl text-white">Member Added!</h3>
-            <p className="text-sm text-zinc-400">
-              <strong className="text-white">{member.name}</strong> ({member.planName}) saved until{" "}
-              <strong className="text-primary">{formatDisplayDate(member.expiryDate)}</strong>.
+            <p className="mt-0.5 text-sm text-zinc-400">
+              <strong className="text-zinc-100">{member.name}</strong> ({member.planName}) active till{" "}
+              <strong className="text-orange-400">{formatDisplayDate(member.expiryDate)}</strong>.
             </p>
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-black/30 p-4 text-xs space-y-1.5">
+        <div className="rounded-xl border border-zinc-800 bg-[#18181f] p-4 text-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Welcome WhatsApp Status:</span>
+            <span className="text-zinc-400">Welcome WhatsApp:</span>
             <span
               className={`rounded-full px-2.5 py-0.5 font-bold uppercase ${
                 whatsappStatus === "sent" || whatsappStatus === "queued"
                   ? "bg-emerald-500/15 text-emerald-400"
                   : !welcomeLog
-                    ? "bg-zinc-700/40 text-zinc-300"
+                    ? "bg-zinc-800 text-zinc-300"
                     : "bg-amber-500/15 text-amber-300"
               }`}
             >
@@ -145,22 +167,24 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
             </span>
           </div>
           {welcomeLog?.error && (
-            <p className="text-amber-300/90 flex items-center gap-1.5 pt-1">
+            <p className="text-amber-300/90 flex items-center gap-1.5">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
               <span>{welcomeLog.error}</span>
             </p>
           )}
-          <p className="text-zinc-400 pt-1">
-            Auto Expiry Reminder scheduled for:{" "}
-            <strong className="text-white">{formatDisplayDate(addDaysToDateString(member.expiryDate, -1))}</strong>
+          <p className="text-zinc-400">
+            Auto Reminder Date:{" "}
+            <strong className="text-zinc-100">
+              {formatDisplayDate(addDaysToDateString(member.expiryDate, -1))}
+            </strong>
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col sm:flex-row gap-3">
           <button
             type="button"
             onClick={() => setResult(null)}
-            className="skew-btn flex-1 bg-primary px-6 py-3.5 font-display text-lg uppercase tracking-wider text-white"
+            className="flex-1 rounded-xl bg-orange-500 hover:bg-orange-600 px-5 py-3 text-sm font-bold uppercase tracking-wider text-white transition-colors"
           >
             + Add Next Member
           </button>
@@ -173,8 +197,18 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
               className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
             >
               <MessageCircle className="h-4 w-4" />
-              Send Manually on WA
+              Send on WhatsApp
             </a>
+          )}
+
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-zinc-700 bg-zinc-800/70 px-4 py-3 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
+            >
+              Done
+            </button>
           )}
         </div>
       </div>
@@ -184,23 +218,21 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
   return (
     <form
       onSubmit={handleSubmit}
-      className={`rounded-2xl border border-white/10 bg-[#121217] ${compact ? "p-5" : "p-6 sm:p-8"} space-y-5`}
+      className={`${compact ? "p-5 sm:p-6" : "rounded-2xl border border-zinc-800 bg-[#111116] p-5 sm:p-7"} space-y-5`}
     >
       <div className="flex items-center justify-between gap-3">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-primary">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-orange-400">
             <UserPlus className="h-3.5 w-3.5" /> Fast Walk-In Entry
           </span>
-          <h2 className="mt-1 font-display text-3xl text-white">Add New Member</h2>
+          <h2 className="mt-0.5 font-display text-2xl sm:text-3xl text-white">Add New Member</h2>
         </div>
       </div>
 
-      {/* Member Basic Info */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      {/* Member Name & Phone */}
+      <div className="grid gap-3.5 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            Member Full Name *
-          </label>
+          <label className={labelClass}>Member Full Name *</label>
           <input
             required
             value={name}
@@ -210,9 +242,7 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
           />
         </div>
         <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            WhatsApp Number *
-          </label>
+          <label className={labelClass}>WhatsApp Number *</label>
           <input
             required
             type="tel"
@@ -227,9 +257,7 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
 
       {/* Plan Quick Picker */}
       <div>
-        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-          Select Plan
-        </label>
+        <label className={labelClass}>Select Plan</label>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           {activePlans.map((p) => {
             const active = selectedPlanId === p.id;
@@ -240,19 +268,19 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
                 onClick={() => handleSelectPlan(p)}
                 className={`rounded-xl border p-3 text-left transition-all ${
                   active
-                    ? "border-primary bg-primary/15 shadow-[0_0_20px_rgba(255,85,0,0.2)]"
-                    : "border-white/10 bg-[#16161d] hover:border-white/25"
+                    ? "border-orange-500 bg-orange-500/10 ring-1 ring-orange-500/30"
+                    : "border-zinc-800 bg-[#18181f] hover:border-zinc-700"
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="font-display text-lg text-white">{p.name}</span>
+                  <span className="font-display text-lg text-zinc-100 leading-none">{p.name}</span>
                   {p.bonusDays > 0 && (
-                    <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                    <span className="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
                       +{p.bonusDays}d
                     </span>
                   )}
                 </div>
-                <p className="text-xs font-bold text-primary mt-0.5">{formatInr(p.price)}</p>
+                <p className="text-xs font-bold text-orange-400 mt-1">{formatInr(p.price)}</p>
               </button>
             );
           })}
@@ -262,22 +290,91 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
             onClick={() => handleSelectPlan("custom")}
             className={`rounded-xl border p-3 text-left transition-all ${
               isCustom
-                ? "border-primary bg-primary/15 shadow-[0_0_20px_rgba(255,85,0,0.2)]"
-                : "border-white/10 bg-[#16161d] hover:border-white/25"
+                ? "border-orange-500 bg-orange-500/10 ring-1 ring-orange-500/30"
+                : "border-zinc-800 bg-[#18181f] hover:border-zinc-700"
             }`}
           >
-            <span className="font-display text-lg text-white">Custom Days</span>
-            <p className="text-xs text-zinc-400 mt-0.5">Any duration</p>
+            <div className="flex items-center justify-between gap-1">
+              <span className="font-display text-lg text-zinc-100 leading-none">Custom Plan</span>
+              <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-400" />
+            </div>
+            <p className="text-[11px] text-zinc-400 mt-1">2M, 5M, or any days</p>
           </button>
         </div>
       </div>
 
-      {/* Amount, Duration, Bonus, Start Date */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Custom Months / Days Sub-Panel */}
+      {isCustom && (
+        <div className="rounded-xl border border-orange-500/30 bg-orange-500/[0.04] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-zinc-200">Custom Duration</span>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: "2 Months", unit: "months" as const, val: "2" },
+                { label: "4 Months", unit: "months" as const, val: "4" },
+                { label: "5 Months", unit: "months" as const, val: "5" },
+                { label: "15 Days", unit: "days" as const, val: "15" },
+                { label: "45 Days", unit: "days" as const, val: "45" },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    setCustomUnit(preset.unit);
+                    setCustomValue(preset.val);
+                  }}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    customUnit === preset.unit && customValue === preset.val
+                      ? "border-orange-500 bg-orange-500/20 text-orange-300"
+                      : "border-zinc-700 bg-[#18181f] text-zinc-300 hover:border-zinc-600"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelClass}>Duration Value *</label>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                required
+                value={customValue}
+                onChange={(e) => setCustomValue(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>Unit</label>
+              <div className="grid grid-cols-2 gap-2">
+                {(["months", "days"] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => setCustomUnit(u)}
+                    className={`rounded-xl border py-2.5 text-xs font-bold capitalize transition-colors ${
+                      customUnit === u
+                        ? "border-orange-500 bg-orange-500/20 text-orange-300"
+                        : "border-zinc-800 bg-[#18181f] text-zinc-400"
+                    }`}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Amount & Start Date */}
+      <div className="grid gap-3.5 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            Paid Amount (₹) *
-          </label>
+          <label className={labelClass}>Paid Amount (₹) *</label>
           <input
             type="number"
             inputMode="numeric"
@@ -288,28 +385,8 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
             className={inputClass}
           />
         </div>
-
-        {isCustom && (
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              Plan Days *
-            </label>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              required
-              value={customDays}
-              onChange={(e) => setCustomDays(e.target.value)}
-              className={inputClass}
-            />
-          </div>
-        )}
-
         <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            Join / Start Date
-          </label>
+          <label className={labelClass}>Join / Start Date</label>
           <input
             type="date"
             required
@@ -318,44 +395,41 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
             className={inputClass}
           />
         </div>
+      </div>
 
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            Bonus Days (Free Extra)
-          </label>
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              value={bonusDays}
-              onChange={(e) => setBonusDays(e.target.value)}
-              className={inputClass}
-            />
-            {[0, 5, 10].map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setBonusDays(String(d))}
-                className={`shrink-0 rounded-lg border px-2.5 py-2.5 text-xs font-bold ${
-                  Number(bonusDays) === d
-                    ? "border-primary bg-primary/20 text-primary"
-                    : "border-white/10 bg-[#16161d] text-zinc-300"
-                }`}
-              >
-                {d === 0 ? "0" : `+${d}`}
-              </button>
-            ))}
-          </div>
+      {/* Bonus Days Row (Clean, spacious) */}
+      <div>
+        <label className={labelClass}>Bonus Days (Free Extra Validity)</label>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={bonusDays}
+            onChange={(e) => setBonusDays(e.target.value)}
+            className="w-24 rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-zinc-100 outline-none focus:border-orange-500"
+          />
+          {[0, 3, 5, 10, 15].map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => setBonusDays(String(d))}
+              className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                Number(bonusDays) === d
+                  ? "border-orange-500 bg-orange-500/20 text-orange-300"
+                  : "border-zinc-800 bg-[#18181f] text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {d === 0 ? "No Bonus" : `+${d}d`}
+            </button>
+          ))}
         </div>
       </div>
 
       {/* Batch & Payment Mode */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-3.5 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            Batch
-          </label>
+          <label className={labelClass}>Batch</label>
           <select
             value={batch}
             onChange={(e) => setBatch(e.target.value as typeof batch)}
@@ -368,19 +442,17 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            Payment Mode
-          </label>
+          <label className={labelClass}>Payment Mode</label>
           <div className="grid grid-cols-3 gap-2">
             {(["UPI", "Cash", "Card"] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => setPaymentMode(mode)}
-                className={`rounded-xl border py-3 text-xs font-bold transition-all ${
+                className={`rounded-xl border py-2.5 text-xs font-bold transition-colors ${
                   paymentMode === mode
-                    ? "border-primary bg-primary/20 text-primary"
-                    : "border-white/10 bg-[#16161d] text-zinc-400"
+                    ? "border-orange-500 bg-orange-500/20 text-orange-300"
+                    : "border-zinc-800 bg-[#18181f] text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 {mode}
@@ -394,44 +466,44 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
         <input
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Optional note (e.g. Discount given, goal: weight loss)"
+          placeholder="Optional note (e.g. Discount given, goal: fat loss)"
           className={inputClass}
         />
       </div>
 
       {/* Live Expiry & Auto Reminder Preview */}
-      <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-4 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="flex items-center gap-1.5 text-zinc-300">
-            <Calendar className="h-4 w-4 text-primary" />
-            Subscription Expiry Date:
+      <div className="rounded-xl border border-zinc-800 bg-[#16161d] p-4 space-y-2">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="flex items-center gap-1.5 text-zinc-400">
+            <Calendar className="h-4 w-4 text-orange-400" />
+            Expiry Date
           </span>
           <span className="font-display text-xl text-white tracking-wide">
             {formatDisplayDate(previewExpiry)}
           </span>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center justify-between gap-2 text-xs">
           <span className="flex items-center gap-1.5 text-zinc-400">
             <Sparkles className="h-4 w-4 text-amber-400" />
-            Auto Reminder (1 Day Before):
+            Auto Reminder (1 Day Prior)
           </span>
           <span className="font-semibold text-amber-300">
-            {formatDisplayDate(previewReminder)} (User + Owner WA)
+            {formatDisplayDate(previewReminder)} (User + Owner)
           </span>
         </div>
         {parsedBonus > 0 && (
-          <p className="flex items-center gap-1.5 text-[11px] text-emerald-400">
-            <Gift className="h-3.5 w-3.5" /> Includes +{parsedBonus} bonus days added to validity!
+          <p className="flex items-center gap-1.5 text-[11px] text-emerald-400 pt-0.5">
+            <Gift className="h-3.5 w-3.5" /> Includes +{parsedBonus} bonus days added!
           </p>
         )}
       </div>
 
-      <label className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5 cursor-pointer">
+      <label className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-[#18181f] p-3.5 cursor-pointer">
         <input
           type="checkbox"
           checked={sendWelcome}
           onChange={(e) => setSendWelcome(e.target.checked)}
-          className="h-4 w-4 accent-[#ff5500]"
+          className="h-4 w-4 accent-orange-500 rounded"
         />
         <span className="text-xs text-zinc-200">
           Send automatic <strong>Welcome + Receipt WhatsApp</strong> immediately on save
@@ -447,7 +519,7 @@ export function QuickAddForm({ plans, onAdded, compact = false }: QuickAddFormPr
       <button
         type="submit"
         disabled={submitting}
-        className="skew-btn w-full bg-primary py-4 font-display text-2xl tracking-wider uppercase text-white shadow-[0_0_25px_rgba(255,85,0,0.35)] disabled:opacity-60"
+        className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-[0.99] py-3.5 px-6 font-display text-xl tracking-wider uppercase text-white shadow-lg shadow-orange-500/20 transition-all disabled:opacity-60"
       >
         {submitting ? "Saving & Sending WhatsApp..." : "Save Member & Send Welcome"}
       </button>

@@ -133,7 +133,7 @@ export function OwnerLoginCard({
             <button
               type="submit"
               disabled={loading}
-              className="skew-btn w-full bg-primary py-3.5 font-display text-xl tracking-wider uppercase text-white shadow-lg disabled:opacity-60"
+              className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 py-3.5 font-display text-xl tracking-wider uppercase text-white shadow-lg shadow-orange-500/20 transition-colors disabled:opacity-60"
             >
               {loading ? "Verifying..." : "Unlock Owner Panel"}
             </button>

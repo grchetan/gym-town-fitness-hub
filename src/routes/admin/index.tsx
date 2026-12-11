@@ -359,7 +359,7 @@ function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="skew-btn flex items-center gap-1.5 bg-primary px-4 py-2 font-display text-base uppercase tracking-wider text-white"
+              className="flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-orange-500/20 transition-colors"
             >
               <Plus className="h-4 w-4" />
               <span>Add Member</span>
@@ -462,11 +462,11 @@ function AdminDashboardPage() {
         </section>
 
         {/* Mobile-Friendly Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
           {[
-            { id: "members" as const, label: `Members (${stats.total})`, icon: Users },
-            { id: "plans" as const, label: `Plans & Prices (${data?.plans.length ?? 0})`, icon: Tag },
-            { id: "bot" as const, label: "WhatsApp Bot & Reminders", icon: QrCode },
+            { id: "members" as const, label: `Members (${stats.total})`, short: `Members`, icon: Users },
+            { id: "plans" as const, label: `Prices & Plans (${data?.plans.length ?? 0})`, short: `Prices`, icon: Tag },
+            { id: "bot" as const, label: "WhatsApp Bot & Logs", short: "WhatsApp", icon: QrCode },
           ].map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -475,14 +475,15 @@ function AdminDashboardPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all ${
+                className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-xl border px-2.5 sm:px-4 py-2.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all ${
                   active
-                    ? "border-primary bg-primary text-white shadow-[0_0_20px_rgba(255,85,0,0.3)]"
-                    : "border-white/10 bg-[#121217] text-zinc-400 hover:text-white"
+                    ? "border-orange-500 bg-orange-500 text-white shadow-lg shadow-orange-500/20"
+                    : "border-zinc-800 bg-[#111116] text-zinc-400 hover:text-white"
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                <span>{t.label}</span>
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">{t.label}</span>
+                <span className="sm:hidden truncate">{t.short}</span>
               </button>
             );
           })}
@@ -540,7 +541,7 @@ function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setShowAddModal(true)}
-                  className="skew-btn inline-flex items-center gap-2 bg-primary px-6 py-3 font-display text-lg uppercase text-white"
+                  className="inline-flex items-center gap-2 rounded-xl bg-orange-500 hover:bg-orange-600 px-6 py-3 font-display text-lg uppercase text-white transition-colors"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Add First Member</span>
@@ -687,7 +688,7 @@ function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => setPlanModal({ open: true, plan: null })}
-                className="skew-btn flex items-center gap-1.5 bg-primary px-5 py-2.5 font-display text-lg uppercase text-white"
+                className="flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 px-5 py-2.5 font-display text-lg uppercase text-white transition-colors"
               >
                 <Plus className="h-4 w-4" />
                 <span>New Plan</span>
@@ -899,7 +900,7 @@ function AdminDashboardPage() {
                   <button
                     type="submit"
                     disabled={savingSettings}
-                    className="skew-btn bg-primary px-6 py-2.5 font-display text-lg uppercase text-white"
+                    className="rounded-xl bg-orange-500 hover:bg-orange-600 px-6 py-2.5 font-display text-lg uppercase text-white transition-colors"
                   >
                     {savingSettings ? "Saving..." : "Save Settings"}
                   </button>
@@ -1001,17 +1002,19 @@ function AdminDashboardPage() {
       {/* Quick Add Modal */}
       {showAddModal && data && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl">
+          <div className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-[#111116] shadow-2xl">
             <button
               type="button"
               onClick={() => setShowAddModal(false)}
-              className="absolute right-4 top-4 z-10 rounded-lg bg-white/10 p-1.5 text-zinc-300 hover:bg-white/20"
+              aria-label="Close"
+              className="absolute right-4 top-4 z-10 rounded-xl border border-zinc-700 bg-zinc-800/80 p-2 text-zinc-300 hover:bg-zinc-700 hover:text-white"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
             <QuickAddForm
               plans={data.plans}
               compact
+              onClose={() => setShowAddModal(false)}
               onAdded={() => {
                 void refreshDashboard();
               }}

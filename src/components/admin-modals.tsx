@@ -15,6 +15,10 @@ import {
   upsertPlanFn,
 } from "@/server/admin-fns";
 
+const inputClass =
+  "w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-orange-500";
+const labelClass = "mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400";
+
 export function RenewMemberModal({
   member,
   plans,
@@ -31,7 +35,8 @@ export function RenewMemberModal({
   const [planId, setPlanId] = useState(initialPlan?.id ?? "custom");
   const [amountPaid, setAmountPaid] = useState(String(initialPlan?.price ?? member.amountPaid));
   const [bonusDays, setBonusDays] = useState(String(initialPlan?.bonusDays ?? 0));
-  const [customDays, setCustomDays] = useState("30");
+  const [customUnit, setCustomUnit] = useState<"months" | "days">("months");
+  const [customValue, setCustomValue] = useState("5");
   const [paymentMode, setPaymentMode] = useState<"UPI" | "Cash" | "Card">(member.paymentMode);
   const [startFrom, setStartFrom] = useState<"expiry" | "today">("expiry");
   const [sendWhatsapp, setSendWhatsapp] = useState(true);
@@ -40,12 +45,20 @@ export function RenewMemberModal({
 
   const plan = activePlans.find((p) => p.id === planId);
   const isCustom = !plan || planId === "custom";
+  const parsedCustom = Math.max(1, Number(customValue) || 1);
+  const durationMonths = isCustom ? (customUnit === "months" ? parsedCustom : null) : plan.durationMonths;
+  const durationDays = isCustom
+    ? customUnit === "months"
+      ? parsedCustom * 30
+      : parsedCustom
+    : plan.durationDays;
+
   const today = getIstDateString(0);
   const baseStart = startFrom === "expiry" && member.expiryDate >= today ? member.expiryDate : today;
   const previewExpiry = calculateExpiryDate(
     baseStart,
-    isCustom ? Math.max(1, Number(customDays) || 30) : plan.durationDays,
-    isCustom ? null : plan.durationMonths,
+    durationDays,
+    durationMonths,
     Math.max(0, Number(bonusDays) || 0),
   );
 
@@ -54,15 +67,17 @@ export function RenewMemberModal({
     setLoading(true);
     setError("");
     try {
+      const customName =
+        customUnit === "months" ? `Custom (${parsedCustom} Months)` : `Custom (${parsedCustom} Days)`;
       await renewMemberFn({
         data: {
           memberId: member.id,
           planId: isCustom ? "custom" : plan.id,
-          planName: isCustom ? `Custom (${Number(customDays) || 30} Days)` : plan.name,
+          planName: isCustom ? customName : plan.name,
           amountPaid: Math.max(0, Number(amountPaid) || 0),
           paymentMode,
-          durationMonths: isCustom ? null : plan.durationMonths,
-          durationDays: isCustom ? Math.max(1, Number(customDays) || 30) : plan.durationDays,
+          durationMonths,
+          durationDays,
           bonusDays: Math.max(0, Number(bonusDays) || 0),
           startFrom,
           sendWhatsapp,
@@ -80,14 +95,14 @@ export function RenewMemberModal({
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4 backdrop-blur-sm">
       <form
         onSubmit={submit}
-        className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-white/10 bg-[#121217] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-[#111116] p-5 sm:p-6 space-y-4 max-h-[92vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Renew Plan</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">Renew Plan</p>
             <h3 className="font-display text-2xl text-white">{member.name}</h3>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10">
+          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -102,70 +117,97 @@ export function RenewMemberModal({
                 setAmountPaid(String(p.price));
                 setBonusDays(String(p.bonusDays));
               }}
-              className={`rounded-xl border p-2.5 text-left text-xs ${
-                planId === p.id ? "border-primary bg-primary/15 text-white" : "border-white/10 bg-[#16161d] text-zinc-300"
+              className={`rounded-xl border p-3 text-left text-xs transition-colors ${
+                planId === p.id
+                  ? "border-orange-500 bg-orange-500/10 text-white"
+                  : "border-zinc-800 bg-[#18181f] text-zinc-300"
               }`}
             >
               <p className="font-bold">{p.name}</p>
-              <p className="text-primary">{formatInr(p.price)}</p>
+              <p className="text-orange-400 font-semibold mt-0.5">{formatInr(p.price)}</p>
             </button>
           ))}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="mb-1 block text-xs text-zinc-400">Amount Paid (₹)</label>
-            <input
-              type="number"
-              required
-              value={amountPaid}
-              onChange={(e) => setAmountPaid(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-zinc-400">Bonus Days</label>
-            <input
-              type="number"
-              min={0}
-              value={bonusDays}
-              onChange={(e) => setBonusDays(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
-          </div>
+          <button
+            type="button"
+            onClick={() => setPlanId("custom")}
+            className={`rounded-xl border p-3 text-left text-xs transition-colors ${
+              isCustom
+                ? "border-orange-500 bg-orange-500/10 text-white"
+                : "border-zinc-800 bg-[#18181f] text-zinc-300"
+            }`}
+          >
+            <p className="font-bold">Custom Plan</p>
+            <p className="text-zinc-400 mt-0.5">2M, 5M or Days</p>
+          </button>
         </div>
 
         {isCustom && (
-          <div>
-            <label className="mb-1 block text-xs text-zinc-400">Custom Days</label>
-            <input
-              type="number"
-              min={1}
-              value={customDays}
-              onChange={(e) => setCustomDays(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
+          <div className="grid grid-cols-2 gap-3 rounded-xl border border-orange-500/30 bg-orange-500/[0.04] p-3">
+            <div>
+              <label className={labelClass}>Duration</label>
+              <input
+                type="number"
+                min={1}
+                value={customValue}
+                onChange={(e) => setCustomValue(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>Unit</label>
+              <select
+                value={customUnit}
+                onChange={(e) => setCustomUnit(e.target.value as "months" | "days")}
+                className={inputClass}
+              >
+                <option value="months">Months</option>
+                <option value="days">Days</option>
+              </select>
+            </div>
           </div>
         )}
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Extend From</label>
+            <label className={labelClass}>Amount Paid (₹)</label>
+            <input
+              type="number"
+              required
+              value={amountPaid}
+              onChange={(e) => setAmountPaid(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass}>Bonus Days</label>
+            <input
+              type="number"
+              min={0}
+              value={bonusDays}
+              onChange={(e) => setBonusDays(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className={labelClass}>Extend From</label>
             <select
               value={startFrom}
               onChange={(e) => setStartFrom(e.target.value as "expiry" | "today")}
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
+              className={inputClass}
             >
               <option value="expiry">Current Expiry ({formatDisplayDate(member.expiryDate)})</option>
               <option value="today">Today ({formatDisplayDate(today)})</option>
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Payment Mode</label>
+            <label className={labelClass}>Payment Mode</label>
             <select
               value={paymentMode}
               onChange={(e) => setPaymentMode(e.target.value as "UPI" | "Cash" | "Card")}
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
+              className={inputClass}
             >
               <option value="UPI">UPI</option>
               <option value="Cash">Cash</option>
@@ -174,8 +216,8 @@ export function RenewMemberModal({
           </div>
         </div>
 
-        <div className="rounded-xl border border-primary/25 bg-primary/10 p-3 text-xs flex items-center justify-between">
-          <span className="text-zinc-300">New Expiry Date:</span>
+        <div className="rounded-xl border border-zinc-800 bg-[#18181f] p-3 text-xs flex items-center justify-between">
+          <span className="text-zinc-400">New Expiry Date:</span>
           <strong className="font-display text-lg text-white">{formatDisplayDate(previewExpiry)}</strong>
         </div>
 
@@ -184,7 +226,7 @@ export function RenewMemberModal({
             type="checkbox"
             checked={sendWhatsapp}
             onChange={(e) => setSendWhatsapp(e.target.checked)}
-            className="h-4 w-4 accent-[#ff5500]"
+            className="h-4 w-4 accent-orange-500"
           />
           Send renewal confirmation on WhatsApp
         </label>
@@ -194,7 +236,7 @@ export function RenewMemberModal({
         <button
           type="submit"
           disabled={loading}
-          className="skew-btn w-full bg-primary py-3.5 font-display text-xl uppercase tracking-wider text-white flex items-center justify-center gap-2"
+          className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 py-3.5 font-display text-xl uppercase tracking-wider text-white flex items-center justify-center gap-2 transition-colors"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           <span>{loading ? "Renewing..." : "Confirm Renewal"}</span>
@@ -228,7 +270,7 @@ export function BonusDaysModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-white/10 bg-[#121217] p-6 space-y-4">
+      <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-[#111116] p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Gift className="h-5 w-5 text-emerald-400" />
@@ -241,7 +283,7 @@ export function BonusDaysModal({
 
         <p className="text-xs text-zinc-400">
           Member: <strong className="text-white">{member.name}</strong> · Current Expiry:{" "}
-          <strong className="text-primary">{formatDisplayDate(member.expiryDate)}</strong>
+          <strong className="text-orange-400">{formatDisplayDate(member.expiryDate)}</strong>
         </p>
 
         <div className="grid grid-cols-4 gap-2">
@@ -265,13 +307,13 @@ export function BonusDaysModal({
             max={180}
             value={days}
             onChange={(e) => setDays(e.target.value)}
-            className="flex-1 rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
+            className={inputClass}
           />
           <button
             type="button"
             disabled={loading}
             onClick={() => void apply(Math.max(1, Number(days) || 1))}
-            className="rounded-xl bg-primary px-5 py-2.5 text-xs font-bold uppercase text-white"
+            className="shrink-0 rounded-xl bg-orange-500 hover:bg-orange-600 px-5 py-2.5 text-xs font-bold uppercase text-white"
           >
             Add Days
           </button>
@@ -323,11 +365,11 @@ export function EditMemberModal({
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4 backdrop-blur-sm">
       <form
         onSubmit={save}
-        className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-white/10 bg-[#121217] p-6 space-y-4"
+        className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-[#111116] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Edit3 className="h-4 w-4 text-primary" />
+            <Edit3 className="h-4 w-4 text-orange-400" />
             <h3 className="font-display text-2xl text-white">Edit Member</h3>
           </div>
           <button type="button" onClick={onClose} className="p-1 text-zinc-400 hover:text-white">
@@ -335,61 +377,41 @@ export function EditMemberModal({
           </button>
         </div>
 
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          placeholder="Name"
-          className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary"
-        />
-        <input
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          required
-          placeholder="Phone"
-          className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary"
-        />
+        <div>
+          <label className={labelClass}>Name</label>
+          <input value={name} onChange={(e) => setName(e.target.value)} required className={inputClass} />
+        </div>
+        <div>
+          <label className={labelClass}>Phone</label>
+          <input value={phone} onChange={(e) => setPhone(e.target.value)} required className={inputClass} />
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Amount Paid (₹)</label>
-            <input
-              type="number"
-              value={amountPaid}
-              onChange={(e) => setAmountPaid(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
+            <label className={labelClass}>Amount Paid (₹)</label>
+            <input type="number" value={amountPaid} onChange={(e) => setAmountPaid(e.target.value)} className={inputClass} />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Expiry Date</label>
-            <input
-              type="date"
-              value={expiryDate}
-              onChange={(e) => setExpiryDate(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
+            <label className={labelClass}>Expiry Date</label>
+            <input type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} className={inputClass} />
           </div>
         </div>
-        <select
-          value={batch}
-          onChange={(e) => setBatch(e.target.value as GymMember["batch"])}
-          className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary"
-        >
-          <option value="General">General Batch</option>
-          <option value="Ladies Batch">Ladies Batch</option>
-          <option value="Personal Training">Personal Training</option>
-        </select>
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          placeholder="Notes"
-          className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary"
-        />
+        <div>
+          <label className={labelClass}>Batch</label>
+          <select value={batch} onChange={(e) => setBatch(e.target.value as GymMember["batch"])} className={inputClass}>
+            <option value="General">General Batch</option>
+            <option value="Ladies Batch">Ladies Batch</option>
+            <option value="Personal Training">Personal Training</option>
+          </select>
+        </div>
+        <div>
+          <label className={labelClass}>Notes</label>
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className={inputClass} />
+        </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="skew-btn w-full bg-primary py-3 font-display text-xl uppercase text-white"
+          className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 py-3 font-display text-xl uppercase text-white"
         >
           {loading ? "Saving..." : "Save Changes"}
         </button>
@@ -461,7 +483,7 @@ export function EditPlanModal({
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4 backdrop-blur-sm">
       <form
         onSubmit={save}
-        className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-white/10 bg-[#121217] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-[#111116] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between">
           <h3 className="font-display text-2xl text-white">
@@ -474,109 +496,58 @@ export function EditPlanModal({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Plan Name *</label>
-            <input
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Quarterly"
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
+            <label className={labelClass}>Plan Name *</label>
+            <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Quarterly" className={inputClass} />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Price (₹) *</label>
-            <input
-              type="number"
-              required
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
+            <label className={labelClass}>Price (₹) *</label>
+            <input type="number" required value={price} onChange={(e) => setPrice(e.target.value)} className={inputClass} />
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Months (optional)</label>
-            <input
-              type="number"
-              min={1}
-              value={durationMonths}
-              onChange={(e) => setDurationMonths(e.target.value)}
-              placeholder="1, 3, 6..."
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
+            <label className={labelClass}>Months</label>
+            <input type="number" min={1} value={durationMonths} onChange={(e) => setDurationMonths(e.target.value)} placeholder="1, 3, 6" className={inputClass} />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Days *</label>
-            <input
-              type="number"
-              min={1}
-              required
-              value={durationDays}
-              onChange={(e) => setDurationDays(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
+            <label className={labelClass}>Days *</label>
+            <input type="number" min={1} required value={durationDays} onChange={(e) => setDurationDays(e.target.value)} className={inputClass} />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Bonus Days</label>
-            <input
-              type="number"
-              min={0}
-              value={bonusDays}
-              onChange={(e) => setBonusDays(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
+            <label className={labelClass}>Bonus Days</label>
+            <input type="number" min={0} value={bonusDays} onChange={(e) => setBonusDays(e.target.value)} className={inputClass} />
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Suffix Label</label>
-            <input
-              value={perLabel}
-              onChange={(e) => setPerLabel(e.target.value)}
-              placeholder="/month"
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
+            <label className={labelClass}>Suffix Label</label>
+            <input value={perLabel} onChange={(e) => setPerLabel(e.target.value)} placeholder="/month" className={inputClass} />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Highlight Badge</label>
-            <input
-              value={badge}
-              onChange={(e) => setBadge(e.target.value)}
-              placeholder="Most Popular"
-              className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-            />
+            <label className={labelClass}>Highlight Badge</label>
+            <input value={badge} onChange={(e) => setBadge(e.target.value)} placeholder="Most Popular" className={inputClass} />
           </div>
         </div>
 
         <div>
-          <label className="mb-1 block text-xs text-zinc-400">Short Description</label>
-          <input
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
-          />
+          <label className={labelClass}>Short Description</label>
+          <input value={description} onChange={(e) => setDescription(e.target.value)} className={inputClass} />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs text-zinc-400">Perks (one per line)</label>
-          <textarea
-            rows={4}
-            value={perksText}
-            onChange={(e) => setPerksText(e.target.value)}
-            className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3 py-2.5 text-xs text-white outline-none focus:border-primary"
-          />
+          <label className={labelClass}>Perks (one per line)</label>
+          <textarea rows={4} value={perksText} onChange={(e) => setPerksText(e.target.value)} className={inputClass} />
         </div>
 
-        <div className="flex items-center gap-6 text-xs text-zinc-300">
+        <div className="flex flex-wrap items-center gap-6 text-xs text-zinc-300">
           <label className="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" checked={hot} onChange={(e) => setHot(e.target.checked)} className="accent-[#ff5500]" />
+            <input type="checkbox" checked={hot} onChange={(e) => setHot(e.target.checked)} className="accent-orange-500" />
             Highlight Card (Popular)
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="accent-[#ff5500]" />
+            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="accent-orange-500" />
             Visible on Website
           </label>
         </div>
@@ -584,7 +555,7 @@ export function EditPlanModal({
         <button
           type="submit"
           disabled={loading}
-          className="skew-btn w-full bg-primary py-3.5 font-display text-xl uppercase text-white flex items-center justify-center gap-2"
+          className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 py-3.5 font-display text-xl uppercase text-white flex items-center justify-center gap-2"
         >
           <Plus className="h-4 w-4" />
           <span>{loading ? "Saving..." : "Save Plan & Update Site"}</span>
