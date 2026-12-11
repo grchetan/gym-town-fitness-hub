@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Lock, Eye, EyeOff, ShieldCheck, Smartphone, ArrowLeft, AlertTriangle } from "lucide-react";
+import { Lock, Eye, EyeOff, ShieldCheck, Smartphone, ArrowLeft } from "lucide-react";
 import { loginOwnerFn } from "@/server/admin-fns";
 
 interface OwnerLoginCardProps {
@@ -66,19 +66,6 @@ export function OwnerLoginCard({
           </div>
 
           <p className="mt-4 text-sm text-zinc-400 leading-relaxed">{subtitle}</p>
-
-          {usingDefaultPassword && (
-            <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200 flex items-start gap-2.5">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
-              <div>
-                <p className="font-semibold text-amber-300">Local Dev Mode</p>
-                <p className="mt-0.5 text-amber-200/80">
-                  Default local password: <code className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-white">GymTown@2026</code>. Set{" "}
-                  <code className="font-mono">ADMIN_PASSWORD</code> in <code className="font-mono">.env</code> before deploying.
-                </p>
-              </div>
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>

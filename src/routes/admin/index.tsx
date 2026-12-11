@@ -13,7 +13,6 @@ import {
   Edit3,
   Trash2,
   LogOut,
-  ShieldAlert,
   Copy,
   Check,
   QrCode,
@@ -318,58 +317,75 @@ function AdminDashboardPage() {
       )}
 
       {/* Top Sticky Owner Bar */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#09090b]/95 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <Link to="/" className="flex h-9 w-9 items-center justify-center rounded bg-primary font-display text-xl text-white">
+      <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-[#09090b]/90 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              to="/"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 font-display text-xl text-white shadow-lg shadow-orange-500/20"
+            >
               GT
             </Link>
-            <div>
-              <h1 className="font-display text-2xl leading-none text-white">
-                Owner <span className="text-primary">Dashboard</span>
-              </h1>
-              <p className="text-[11px] text-zinc-400">
-                DB:{" "}
-                <span className={data?.storageMode === "postgres" ? "text-emerald-400" : "text-amber-400"}>
-                  {data?.storageMode === "postgres" ? "PostgreSQL Connected" : "Local Dev JSON"}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="font-display text-2xl leading-none text-white truncate">
+                  Gym Town <span className="text-orange-400">Admin</span>
+                </h1>
+                <span
+                  className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                    data?.storageMode === "postgres"
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                      : "border-zinc-700 bg-zinc-800/80 text-zinc-300"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      data?.storageMode === "postgres" ? "bg-emerald-400" : "bg-zinc-400"
+                    }`}
+                  />
+                  {data?.storageMode === "postgres" ? "Cloud DB" : "Local Storage"}
                 </span>
-              </p>
+              </div>
+              <p className="text-[11px] text-zinc-400 truncate">Members, Pricing & Auto WhatsApp</p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => void copyQuickAddLink()}
-              className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-primary"
+              title="Copy /admin/add shortcut link"
+              className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151c] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 transition-colors"
             >
-              {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-primary" />}
-              <span className="hidden sm:inline">Copy Quick-Add Link</span>
-              <span className="sm:hidden">Shortcut</span>
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-orange-400" />}
+              <span className="hidden md:inline">Copy Quick-Add</span>
+              <span className="md:hidden">Link</span>
             </button>
 
             <Link
               to="/admin/add"
-              className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-primary"
+              title="Open Quick-Add Page"
+              className="hidden sm:flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151c] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 transition-colors"
             >
-              <ExternalLink className="h-3.5 w-3.5 text-primary" />
-              <span className="hidden sm:inline">Open /admin/add</span>
+              <ExternalLink className="h-3.5 w-3.5 text-orange-400" />
+              <span>/admin/add</span>
             </Link>
 
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-orange-500/20 transition-colors"
+              className="flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 px-3.5 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-orange-500/20 transition-colors"
             >
               <Plus className="h-4 w-4" />
-              <span>Add Member</span>
+              <span>Add</span>
+              <span className="hidden sm:inline">Member</span>
             </button>
 
             <button
               type="button"
               onClick={() => void handleLogout()}
               title="Lock this device"
-              className="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-400 hover:border-rose-500/40 hover:text-rose-300"
+              className="rounded-xl border border-zinc-800 bg-[#15151c] p-2 text-zinc-400 hover:border-rose-500/40 hover:text-rose-300 transition-colors"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -378,29 +394,6 @@ function AdminDashboardPage() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 pt-6 space-y-6">
-        {/* Config Warnings */}
-        {(data?.usingDefaultPassword || data?.storageMode === "local-json") && (
-          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
-              <div className="space-y-0.5">
-                <p className="font-semibold text-amber-300">Production Deployment Checklist</p>
-                <p className="text-amber-200/80">
-                  {data.usingDefaultPassword && "• Set ADMIN_PASSWORD in Vercel/.env (currently using default dev password). "}
-                  {data.storageMode === "local-json" && "• Add DATABASE_URL (Supabase/Neon Postgres) before deploying to Vercel so member data persists."}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleLogoutAllDevices()}
-              className="shrink-0 rounded-lg border border-amber-400/30 bg-black/30 px-3 py-1.5 font-semibold text-amber-200 hover:bg-black/50"
-            >
-              Log Out All Devices
-            </button>
-          </div>
-        )}
-
         {/* 4 Key Stats */}
         <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <button
@@ -409,13 +402,18 @@ function AdminDashboardPage() {
               setTab("members");
               setFilter("all");
             }}
-            className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4 sm:p-5 text-left hover:border-white/20 transition-all"
+            className="group rounded-2xl border border-zinc-800/90 bg-gradient-to-b from-[#16161d] to-[#111116] p-4 sm:p-5 text-left hover:border-zinc-700 transition-all"
           >
-            <div className="flex items-center justify-between text-zinc-400">
-              <span className="text-xs font-semibold uppercase tracking-wider">Total Members</span>
-              <Users className="h-4 w-4 text-primary" />
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Total Members
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500/10 text-orange-400">
+                <Users className="h-4 w-4" />
+              </span>
             </div>
             <p className="mt-2 font-display text-4xl sm:text-5xl text-white">{stats.total}</p>
+            <p className="mt-1 text-[11px] text-zinc-500">View all members →</p>
           </button>
 
           <button
@@ -424,13 +422,18 @@ function AdminDashboardPage() {
               setTab("members");
               setFilter("active");
             }}
-            className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4 sm:p-5 text-left hover:border-emerald-500/30 transition-all"
+            className="group rounded-2xl border border-zinc-800/90 bg-gradient-to-b from-[#16161d] to-[#111116] p-4 sm:p-5 text-left hover:border-emerald-500/30 transition-all"
           >
-            <div className="flex items-center justify-between text-zinc-400">
-              <span className="text-xs font-semibold uppercase tracking-wider">Active Plans</span>
-              <UserCheck className="h-4 w-4 text-emerald-400" />
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Active Plans
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
+                <UserCheck className="h-4 w-4" />
+              </span>
             </div>
             <p className="mt-2 font-display text-4xl sm:text-5xl text-emerald-400">{stats.active}</p>
+            <p className="mt-1 text-[11px] text-zinc-500">Currently valid →</p>
           </button>
 
           <button
@@ -439,34 +442,48 @@ function AdminDashboardPage() {
               setTab("members");
               setFilter("expiring_tomorrow");
             }}
-            className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-4 sm:p-5 text-left hover:border-amber-400 transition-all"
+            className={`group rounded-2xl border p-4 sm:p-5 text-left transition-all ${
+              stats.expiringTomorrow > 0
+                ? "border-amber-500/40 bg-gradient-to-b from-amber-500/15 to-[#111116] hover:border-amber-400"
+                : "border-zinc-800/90 bg-gradient-to-b from-[#16161d] to-[#111116] hover:border-zinc-700"
+            }`}
           >
-            <div className="flex items-center justify-between text-amber-300">
-              <span className="text-xs font-semibold uppercase tracking-wider">Ending Today/Tmrw</span>
-              <AlertTriangle className="h-4 w-4 text-amber-400" />
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                Ending Today/Tmrw
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
+                <AlertTriangle className="h-4 w-4" />
+              </span>
             </div>
             <p className="mt-2 font-display text-4xl sm:text-5xl text-amber-300">
               {stats.expiringTomorrow}
             </p>
+            <p className="mt-1 text-[11px] text-amber-300/70">Tap to follow up →</p>
           </button>
 
-          <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4 sm:p-5">
-            <div className="flex items-center justify-between text-zinc-400">
-              <span className="text-xs font-semibold uppercase tracking-wider">Collected</span>
-              <IndianRupee className="h-4 w-4 text-primary" />
+          <div className="rounded-2xl border border-zinc-800/90 bg-gradient-to-b from-[#16161d] to-[#111116] p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Collected
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500/10 text-orange-400">
+                <IndianRupee className="h-4 w-4" />
+              </span>
             </div>
-            <p className="mt-2 font-display text-3xl sm:text-5xl text-primary truncate">
+            <p className="mt-2 font-display text-3xl sm:text-5xl text-orange-400 truncate">
               {formatInr(stats.revenue)}
             </p>
+            <p className="mt-1 text-[11px] text-zinc-500">Total fees recorded</p>
           </div>
         </section>
 
-        {/* Mobile-Friendly Tabs */}
-        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
+        {/* Segmented Pill Tab Bar */}
+        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-zinc-800/90 bg-[#111116] p-1.5 sm:inline-flex sm:w-auto">
           {[
             { id: "members" as const, label: `Members (${stats.total})`, short: `Members`, icon: Users },
             { id: "plans" as const, label: `Prices & Plans (${data?.plans.length ?? 0})`, short: `Prices`, icon: Tag },
-            { id: "bot" as const, label: "WhatsApp Bot & Logs", short: "WhatsApp", icon: QrCode },
+            { id: "bot" as const, label: "WhatsApp & Logs", short: "WhatsApp", icon: QrCode },
           ].map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -475,10 +492,10 @@ function AdminDashboardPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-xl border px-2.5 sm:px-4 py-2.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all ${
+                className={`flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2.5 sm:px-4 py-2.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all ${
                   active
-                    ? "border-orange-500 bg-orange-500 text-white shadow-lg shadow-orange-500/20"
-                    : "border-zinc-800 bg-[#111116] text-zinc-400 hover:text-white"
+                    ? "bg-orange-500 text-white shadow-md shadow-orange-500/20"
+                    : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.03]"
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -495,12 +512,12 @@ function AdminDashboardPage() {
             {/* Search & Filter Row */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center justify-between">
               <div className="relative flex-1">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search member by name, phone or plan..."
-                  className="w-full rounded-xl border border-white/10 bg-[#121217] pl-10 pr-4 py-3 text-sm text-white placeholder-zinc-500 outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-zinc-800 bg-[#111116] pl-10 pr-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-orange-500"
                 />
               </div>
 
@@ -518,10 +535,10 @@ function AdminDashboardPage() {
                     key={key}
                     type="button"
                     onClick={() => setFilter(key)}
-                    className={`shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                    className={`shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                       filter === key
-                        ? "border-primary bg-primary/20 text-primary"
-                        : "border-white/10 bg-[#121217] text-zinc-400 hover:text-white"
+                        ? "border-orange-500 bg-orange-500/15 text-orange-300"
+                        : "border-zinc-800 bg-[#111116] text-zinc-400 hover:text-zinc-200"
                     }`}
                   >
                     {label}
@@ -531,8 +548,8 @@ function AdminDashboardPage() {
             </div>
 
             {filteredMembers.length === 0 ? (
-              <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-10 text-center space-y-3">
-                <p className="font-display text-3xl text-zinc-300">No Members Found</p>
+              <div className="rounded-2xl border border-zinc-800 bg-[#111116] p-10 text-center space-y-3">
+                <p className="font-display text-3xl text-zinc-200">No Members Found</p>
                 <p className="text-sm text-zinc-500">
                   {data?.members.length === 0
                     ? "Tap '+ Add Member' to add your first customer and send an automatic Welcome WhatsApp!"
@@ -551,6 +568,12 @@ function AdminDashboardPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 {filteredMembers.map((m) => {
                   const st = getMemberExpiryStatus(m.expiryDate, data?.todayIst);
+                  const initials = m.name
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase() || "")
+                    .join("");
+
                   const badgeClass =
                     st.status === "expired"
                       ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
@@ -572,46 +595,53 @@ function AdminDashboardPage() {
                   return (
                     <div
                       key={m.id}
-                      className="rounded-2xl border border-white/[0.08] bg-[#121217] p-5 flex flex-col justify-between gap-4 hover:border-white/20 transition-all"
+                      className="rounded-2xl border border-zinc-800/90 bg-[#111116] p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-zinc-700 transition-all"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-display text-2xl text-white">{m.name}</h3>
-                            <span className="rounded bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
-                              {m.batch}
-                            </span>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-orange-500/25 bg-orange-500/10 font-display text-xl text-orange-400">
+                            {initials || "GT"}
                           </div>
-                          <a
-                            href={`tel:+${m.phone}`}
-                            className="mt-1 inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-primary"
-                          >
-                            <Phone className="h-3 w-3" /> +{m.phone}
-                          </a>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-display text-2xl leading-none text-white truncate">
+                                {m.name}
+                              </h3>
+                              <span className="rounded-md border border-zinc-800 bg-[#18181f] px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
+                                {m.batch}
+                              </span>
+                            </div>
+                            <a
+                              href={`tel:+${m.phone}`}
+                              className="mt-1 inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-orange-400"
+                            >
+                              <Phone className="h-3 w-3" /> +{m.phone}
+                            </a>
+                          </div>
                         </div>
 
-                        <span className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold ${badgeClass}`}>
+                        <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold ${badgeClass}`}>
                           {badgeLabel}
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/[0.06] bg-black/25 p-3 text-xs">
-                        <div>
-                          <p className="text-[10px] uppercase text-zinc-500">Plan & Fee</p>
-                          <p className="font-semibold text-white truncate">{m.planName}</p>
-                          <p className="text-primary font-bold">{formatInr(m.amountPaid)}</p>
+                      <div className="grid grid-cols-3 divide-x divide-zinc-800/80 rounded-xl border border-zinc-800/80 bg-[#0c0c10] p-3 text-xs">
+                        <div className="pr-2 min-w-0">
+                          <p className="text-[10px] uppercase tracking-wider text-zinc-500">Plan & Fee</p>
+                          <p className="mt-0.5 font-semibold text-zinc-100 truncate">{m.planName}</p>
+                          <p className="text-orange-400 font-bold">{formatInr(m.amountPaid)}</p>
                         </div>
-                        <div>
-                          <p className="text-[10px] uppercase text-zinc-500">Joined</p>
-                          <p className="font-medium text-zinc-200">{formatDisplayDate(m.startDate)}</p>
+                        <div className="px-2.5 min-w-0">
+                          <p className="text-[10px] uppercase tracking-wider text-zinc-500">Joined</p>
+                          <p className="mt-0.5 font-medium text-zinc-200">{formatDisplayDate(m.startDate)}</p>
                           {m.bonusDays > 0 && (
                             <p className="text-[10px] text-emerald-400 font-semibold">+{m.bonusDays}d bonus</p>
                           )}
                         </div>
-                        <div>
-                          <p className="text-[10px] uppercase text-zinc-500">Expires On</p>
-                          <p className="font-semibold text-white">{formatDisplayDate(m.expiryDate)}</p>
-                          <p className="text-[10px] text-zinc-400">
+                        <div className="pl-2.5 min-w-0">
+                          <p className="text-[10px] uppercase tracking-wider text-zinc-500">Expires On</p>
+                          <p className="mt-0.5 font-semibold text-white">{formatDisplayDate(m.expiryDate)}</p>
+                          <p className="text-[10px] text-zinc-400 truncate">
                             {m.reminderSentForExpiry === m.expiryDate ? "✓ Reminded" : "Auto-remind 1d prior"}
                           </p>
                         </div>
@@ -620,11 +650,11 @@ function AdminDashboardPage() {
                       {m.notes && <p className="text-xs text-zinc-400 italic">Note: {m.notes}</p>}
 
                       {/* 1-Tap Mobile Actions */}
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
                         <button
                           type="button"
                           onClick={() => setRenewTarget(m)}
-                          className="flex items-center gap-1.5 rounded-lg bg-primary/15 border border-primary/40 px-3 py-2 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-all"
+                          className="flex items-center gap-1.5 rounded-xl bg-orange-500/15 border border-orange-500/35 px-3 py-2 text-xs font-bold text-orange-300 hover:bg-orange-500 hover:text-white transition-all"
                         >
                           <RefreshCw className="h-3.5 w-3.5" />
                           <span>Renew</span>
@@ -633,7 +663,7 @@ function AdminDashboardPage() {
                         <button
                           type="button"
                           onClick={() => setBonusTarget(m)}
-                          className="flex items-center gap-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
+                          className="flex items-center gap-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
                         >
                           <Gift className="h-3.5 w-3.5" />
                           <span>+Bonus</span>
@@ -642,10 +672,10 @@ function AdminDashboardPage() {
                         <button
                           type="button"
                           onClick={() => void handleSendWa(m, st.daysLeft <= 2 ? "reminder" : "welcome")}
-                          className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-emerald-400 hover:text-emerald-300"
+                          className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#18181f] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-emerald-500/50 hover:text-emerald-300"
                         >
                           <MessageCircle className="h-3.5 w-3.5" />
-                          <span>{st.daysLeft <= 2 ? "Send Reminder" : "Send Welcome"}</span>
+                          <span>{st.daysLeft <= 2 ? "Reminder" : "Welcome"}</span>
                         </button>
 
                         <div className="ml-auto flex items-center gap-1.5">
@@ -653,7 +683,7 @@ function AdminDashboardPage() {
                             type="button"
                             onClick={() => setEditTarget(m)}
                             title="Edit Member"
-                            className="rounded-lg border border-white/10 bg-white/5 p-2 text-zinc-300 hover:border-primary hover:text-white"
+                            className="rounded-xl border border-zinc-800 bg-[#18181f] p-2 text-zinc-300 hover:border-orange-500/50 hover:text-white"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
@@ -661,7 +691,7 @@ function AdminDashboardPage() {
                             type="button"
                             onClick={() => void handleDeleteMember(m)}
                             title="Delete Member"
-                            className="rounded-lg border border-white/10 bg-white/5 p-2 text-zinc-400 hover:border-rose-500/40 hover:text-rose-400"
+                            className="rounded-xl border border-zinc-800 bg-[#18181f] p-2 text-zinc-400 hover:border-rose-500/40 hover:text-rose-400"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -699,44 +729,54 @@ function AdminDashboardPage() {
               {data?.plans.map((p) => (
                 <div
                   key={p.id}
-                  className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 ${
-                    p.hot ? "border-primary bg-[#191310]" : "border-white/[0.08] bg-[#121217]"
+                  className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-all ${
+                    p.hot
+                      ? "border-orange-500/60 bg-gradient-to-b from-orange-500/[0.08] to-[#111116]"
+                      : "border-zinc-800/90 bg-[#111116] hover:border-zinc-700"
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-display text-2xl text-white">{p.name}</h3>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          p.active ? "bg-emerald-500/15 text-emerald-300" : "bg-zinc-700 text-zinc-400"
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
+                          p.active
+                            ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+                            : "border-zinc-700 bg-zinc-800 text-zinc-400"
                         }`}
                       >
                         {p.active ? "Live" : "Hidden"}
                       </span>
                     </div>
-                    <p className="mt-2 font-display text-4xl text-primary">
+                    <p className="mt-2 font-display text-4xl text-orange-400">
                       {formatInr(p.price)}
                       <span className="font-sans text-xs text-zinc-400">{p.perLabel}</span>
                     </p>
-                    <p className="mt-1 text-xs text-zinc-400">
-                      Duration: {p.durationMonths ? `${p.durationMonths} Month(s)` : `${p.durationDays} Days`}
-                      {p.bonusDays > 0 && <span className="text-emerald-400"> · +{p.bonusDays}d bonus</span>}
-                    </p>
-                    <p className="mt-2 text-xs text-zinc-400">{p.description}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="rounded-md border border-zinc-800 bg-[#18181f] px-2 py-0.5 text-zinc-300">
+                        {p.durationMonths ? `${p.durationMonths} Month(s)` : `${p.durationDays} Days`}
+                      </span>
+                      {p.bonusDays > 0 && (
+                        <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-300">
+                          +{p.bonusDays}d bonus
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2.5 text-xs text-zinc-400 leading-relaxed">{p.description}</p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setPlanModal({ open: true, plan: p })}
-                      className="flex-1 rounded-xl border border-white/10 bg-white/5 py-2 text-xs font-bold text-white hover:border-primary"
+                      className="flex-1 rounded-xl border border-zinc-700 bg-[#18181f] py-2.5 text-xs font-bold text-zinc-100 hover:border-orange-500 hover:text-white transition-colors"
                     >
                       Edit Price / Bonus
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleDeletePlan(p)}
-                      className="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-400 hover:text-rose-400"
+                      className="rounded-xl border border-zinc-800 bg-[#18181f] p-2.5 text-zinc-400 hover:border-rose-500/40 hover:text-rose-400"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -752,10 +792,10 @@ function AdminDashboardPage() {
           <section className="grid gap-6 lg:grid-cols-2">
             {/* Left Column: Baileys Bot QR & Connection */}
             <div className="space-y-6">
-              <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-6 space-y-4">
+              <div className="rounded-2xl border border-zinc-800/90 bg-[#111116] p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
                       Baileys WebSocket Bot
                     </p>
                     <h3 className="font-display text-2xl text-white">WhatsApp Connection</h3>
@@ -763,7 +803,7 @@ function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={() => void refreshBot()}
-                    className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-zinc-300 hover:border-primary flex items-center gap-1.5"
+                    className="rounded-xl border border-zinc-800 bg-[#18181f] px-3 py-1.5 text-xs text-zinc-300 hover:border-orange-500 flex items-center gap-1.5"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${botLoading ? "animate-spin" : ""}`} />
                     Refresh
@@ -832,10 +872,10 @@ function AdminDashboardPage() {
               {/* Owner Settings & Manual Trigger */}
               <form
                 onSubmit={handleSaveSettings}
-                className="rounded-2xl border border-white/[0.08] bg-[#121217] p-6 space-y-4"
+                className="rounded-2xl border border-zinc-800/90 bg-[#111116] p-6 space-y-4"
               >
                 <div className="flex items-center gap-2">
-                  <Settings className="h-4 w-4 text-primary" />
+                  <Settings className="h-4 w-4 text-orange-400" />
                   <h3 className="font-display text-2xl text-white">Reminder & Owner Settings</h3>
                 </div>
 
@@ -848,7 +888,7 @@ function AdminDashboardPage() {
                     onChange={(e) => setOwnerWa(e.target.value)}
                     placeholder="919876543210"
                     required
-                    className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary"
+                    className="w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-white outline-none focus:border-orange-500"
                   />
                 </div>
 
@@ -859,7 +899,7 @@ function AdminDashboardPage() {
                       value={gymName}
                       onChange={(e) => setGymName(e.target.value)}
                       required
-                      className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary"
+                      className="w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-white outline-none focus:border-orange-500"
                     />
                   </div>
                   <div>
@@ -870,7 +910,7 @@ function AdminDashboardPage() {
                       max={7}
                       value={reminderDays}
                       onChange={(e) => setReminderDays(e.target.value)}
-                      className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary"
+                      className="w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-white outline-none focus:border-orange-500"
                     />
                   </div>
                 </div>
@@ -943,10 +983,10 @@ function AdminDashboardPage() {
             </div>
 
             {/* Right Column: Recent WhatsApp Delivery Logs */}
-            <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-6 space-y-4">
+            <div className="rounded-2xl border border-zinc-800/90 bg-[#111116] p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
                     Audit History
                   </p>
                   <h3 className="font-display text-2xl text-white">WhatsApp Message Logs</h3>
@@ -963,7 +1003,7 @@ function AdminDashboardPage() {
                   {data.logs.map((log) => (
                     <div
                       key={log.id}
-                      className="rounded-xl border border-white/[0.06] bg-black/30 p-3.5 text-xs space-y-1.5"
+                      className="rounded-xl border border-zinc-800/80 bg-[#0c0c10] p-3.5 text-xs space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
