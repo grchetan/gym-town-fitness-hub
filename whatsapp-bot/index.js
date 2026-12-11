@@ -71,6 +71,20 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function resolveRecipientJid(to) {
+  let jid = formatJid(to);
+  try {
+    const results = await sock.onWhatsApp(jid);
+    const first = Array.isArray(results) ? results[0] : results;
+    if (first?.exists && first?.jid) {
+      jid = first.jid;
+    }
+  } catch {
+    // Fallback to formatted JID
+  }
+  return jid;
+}
+
 async function processQueue() {
   if (processingQueue) return;
   processingQueue = true;
@@ -85,7 +99,7 @@ async function processQueue() {
     }
 
     try {
-      const jid = formatJid(item.to);
+      const jid = await resolveRecipientJid(item.to);
       if (MESSAGE_DELAY_MS > 0) {
         await sock.sendPresenceUpdate("composing", jid).catch(() => {});
         await sleep(Math.min(1500, Math.floor(MESSAGE_DELAY_MS / 2)));
@@ -136,7 +150,6 @@ async function startWhatsAppSocket() {
       version,
       logger,
       auth: state,
-      printQRInTerminal: false,
       browser: ["Gym Town Fitness Hub", "Chrome", "1.0.0"],
     });
 
@@ -272,7 +285,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (instant) {
-        const jid = formatJid(to);
+        const jid = await resolveRecipientJid(to);
         await sock.sendMessage(jid, { text: message });
         console.log(`[Instant Sent] -> ${jid}`);
         return sendJson(res, 200, {
@@ -293,6 +306,7 @@ const server = http.createServer(async (req, res) => {
         queueLength: messageQueue.length,
       });
     } catch (err) {
+      console.error("[Instant Send Error]", err);
       return sendJson(res, 500, { ok: false, error: err?.message || "Failed to send message" });
     }
   }

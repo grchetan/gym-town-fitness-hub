@@ -61,7 +61,9 @@ export async function usePostgresAuthState(databaseUrl) {
               if (type === "app-state-sync-key" && value) {
                 value = proto.Message.AppStateSyncKeyData.fromObject(value);
               }
-              data[id] = value;
+              if (value !== null && value !== undefined) {
+                data[id] = value;
+              }
             }),
           );
           return data;
@@ -78,6 +80,9 @@ export async function usePostgresAuthState(databaseUrl) {
             }
           }
           await Promise.all(tasks);
+        },
+        clear: async () => {
+          await sql`DELETE FROM whatsapp_auth_state WHERE key_id <> 'creds'`;
         },
       },
     },
