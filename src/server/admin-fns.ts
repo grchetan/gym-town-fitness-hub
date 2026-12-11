@@ -190,6 +190,7 @@ export const addMemberFn = createServerFn({ method: "POST" })
         memberId: member.id,
         memberName: member.name,
         type: "welcome",
+        instant: true,
       });
       if (welcomeLog.status === "sent" || welcomeLog.status === "queued") {
         await updateMember(member.id, { welcomeSentAt: new Date().toISOString() });
@@ -256,6 +257,7 @@ export const renewMemberFn = createServerFn({ method: "POST" })
         memberId: updated.id,
         memberName: updated.name,
         type: "renewal",
+        instant: true,
       });
     }
 
@@ -346,6 +348,7 @@ export const sendMemberWhatsAppFn = createServerFn({ method: "POST" })
       memberId: member.id,
       memberName: member.name,
       type: data.kind === "welcome" ? "welcome" : "expiry_reminder",
+      instant: true,
     });
 
     return { log };

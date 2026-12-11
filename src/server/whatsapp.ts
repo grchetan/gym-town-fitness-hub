@@ -110,6 +110,7 @@ export async function sendWhatsAppViaBot(params: {
   memberId: string | null;
   memberName: string;
   type: MessageLog["type"];
+  instant?: boolean;
 }): Promise<MessageLog> {
   const phone = normalizeIndianPhone(params.to);
   const { url, secret, configured } = getBotConfig();
@@ -128,7 +129,7 @@ export async function sendWhatsAppViaBot(params: {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
+    const timer = setTimeout(() => controller.abort(), 20000);
 
     const res = await fetch(`${url}/send`, {
       method: "POST",
@@ -136,7 +137,11 @@ export async function sendWhatsAppViaBot(params: {
         "Content-Type": "application/json",
         ...(secret ? { "x-bot-secret": secret } : {}),
       },
-      body: JSON.stringify({ to: phone, message: params.message }),
+      body: JSON.stringify({
+        to: phone,
+        message: params.message,
+        instant: Boolean(params.instant),
+      }),
       signal: controller.signal,
     });
 

@@ -265,9 +265,22 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const to = String(body.to || "").trim();
       const message = String(body.message || "").trim();
+      const instant = Boolean(body.instant);
 
       if (!to || !message) {
         return sendJson(res, 400, { ok: false, error: "Both 'to' and 'message' are required." });
+      }
+
+      if (instant) {
+        const jid = formatJid(to);
+        await sock.sendMessage(jid, { text: message });
+        console.log(`[Instant Sent] -> ${jid}`);
+        return sendJson(res, 200, {
+          ok: true,
+          sent: true,
+          queued: false,
+          queueLength: messageQueue.length,
+        });
       }
 
       messageQueue.push({ to, message });
@@ -275,11 +288,12 @@ const server = http.createServer(async (req, res) => {
 
       return sendJson(res, 200, {
         ok: true,
+        sent: false,
         queued: true,
         queueLength: messageQueue.length,
       });
     } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err?.message || "Bad request" });
+      return sendJson(res, 500, { ok: false, error: err?.message || "Failed to send message" });
     }
   }
 
