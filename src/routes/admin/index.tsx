@@ -1,0 +1,1073 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  Users,
+  UserCheck,
+  AlertTriangle,
+  IndianRupee,
+  Search,
+  Plus,
+  RefreshCw,
+  Gift,
+  MessageCircle,
+  Edit3,
+  Trash2,
+  LogOut,
+  ShieldAlert,
+  Copy,
+  Check,
+  QrCode,
+  Wifi,
+  WifiOff,
+  Send,
+  Settings,
+  Tag,
+  X,
+  ExternalLink,
+  Phone,
+} from "lucide-react";
+import {
+  type DashboardData,
+  type GymMember,
+  type GymPlan,
+  formatDisplayDate,
+  formatInr,
+  getMemberExpiryStatus,
+} from "@/lib/gym-types";
+import {
+  checkAuthFn,
+  deleteMemberFn,
+  deletePlanFn,
+  getBotStatusFn,
+  getDashboardDataFn,
+  logoutAllDevicesFn,
+  logoutBotFn,
+  logoutOwnerFn,
+  runReminderCheckNowFn,
+  sendMemberWhatsAppFn,
+  updateSettingsFn,
+} from "@/server/admin-fns";
+import type { BotStatusResult } from "@/server/whatsapp";
+import type { ReminderRunSummary } from "@/server/reminders";
+import { OwnerLoginCard } from "@/components/admin-auth";
+import { QuickAddForm } from "@/components/quick-add-form";
+import {
+  BonusDaysModal,
+  EditMemberModal,
+  EditPlanModal,
+  RenewMemberModal,
+} from "@/components/admin-modals";
+
+export const Route = createFileRoute("/admin/")({
+  head: () => ({
+    meta: [
+      { title: "Owner Dashboard — Gym Town Fitness Hub" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
+  }),
+  component: AdminDashboardPage,
+});
+
+type TabKey = "members" | "plans" | "bot";
+type MemberFilter = "all" | "expiring_tomorrow" | "expiring_soon" | "expired" | "active";
+
+function AdminDashboardPage() {
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [usingDefaultPassword, setUsingDefaultPassword] = useState(false);
+
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [tab, setTab] = useState<TabKey>("members");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<MemberFilter>("all");
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Modals
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [renewTarget, setRenewTarget] = useState<GymMember | null>(null);
+  const [bonusTarget, setBonusTarget] = useState<GymMember | null>(null);
+  const [editTarget, setEditTarget] = useState<GymMember | null>(null);
+  const [planModal, setPlanModal] = useState<{ open: boolean; plan: GymPlan | null }>({
+    open: false,
+    plan: null,
+  });
+
+  // Bot & Settings state
+  const [botStatus, setBotStatus] = useState<BotStatusResult | null>(null);
+  const [botLoading, setBotLoading] = useState(false);
+  const [reminderRunning, setReminderRunning] = useState(false);
+  const [lastReminderRun, setLastReminderRun] = useState<ReminderRunSummary | null>(null);
+
+  const [ownerWa, setOwnerWa] = useState("");
+  const [gymName, setGymName] = useState("Gym Town Fitness Hub");
+  const [reminderDays, setReminderDays] = useState("1");
+  const [autoWelcome, setAutoWelcome] = useState(true);
+  const [autoReminder, setAutoReminder] = useState(true);
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  function showToast(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3500);
+  }
+
+  const refreshDashboard = useCallback(async () => {
+    const dash = await getDashboardDataFn();
+    setData(dash);
+    setUsingDefaultPassword(dash.usingDefaultPassword);
+    setOwnerWa(dash.settings.ownerWhatsapp);
+    setGymName(dash.settings.gymName);
+    setReminderDays(String(dash.settings.reminderDaysBefore));
+    setAutoWelcome(dash.settings.autoWelcomeEnabled);
+    setAutoReminder(dash.settings.autoReminderEnabled);
+  }, []);
+
+  const refreshBot = useCallback(async () => {
+    setBotLoading(true);
+    try {
+      const status = await getBotStatusFn();
+      setBotStatus(status);
+    } finally {
+      setBotLoading(false);
+    }
+  }, []);
+
+  const boot = useCallback(async () => {
+    setAuthLoading(true);
+    try {
+      const auth = await checkAuthFn();
+      setAuthenticated(auth.authenticated);
+      setUsingDefaultPassword(auth.usingDefaultPassword);
+      if (auth.authenticated) {
+        await refreshDashboard();
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  }, [refreshDashboard]);
+
+  useEffect(() => {
+    void boot();
+  }, [boot]);
+
+  useEffect(() => {
+    if (!authenticated || tab !== "bot") return;
+    void refreshBot();
+    const id = setInterval(() => {
+      void refreshBot();
+    }, 6000);
+    return () => clearInterval(id);
+  }, [authenticated, tab, refreshBot]);
+
+  const stats = useMemo(() => {
+    if (!data) {
+      return { total: 0, active: 0, expiringTomorrow: 0, expired: 0, revenue: 0 };
+    }
+    let active = 0;
+    let expiringTomorrow = 0;
+    let expired = 0;
+    let revenue = 0;
+
+    for (const m of data.members) {
+      revenue += m.amountPaid || 0;
+      const st = getMemberExpiryStatus(m.expiryDate, data.todayIst);
+      if (st.status === "expired") {
+        expired++;
+      } else {
+        active++;
+        if (st.status === "expiring_tomorrow") expiringTomorrow++;
+      }
+    }
+
+    return {
+      total: data.members.length,
+      active,
+      expiringTomorrow,
+      expired,
+      revenue,
+    };
+  }, [data]);
+
+  const filteredMembers = useMemo(() => {
+    if (!data) return [];
+    const q = search.trim().toLowerCase();
+    return data.members.filter((m) => {
+      const matchesSearch =
+        !q || m.name.toLowerCase().includes(q) || m.phone.includes(q) || m.planName.toLowerCase().includes(q);
+      if (!matchesSearch) return false;
+
+      const st = getMemberExpiryStatus(m.expiryDate, data.todayIst);
+      if (filter === "all") return true;
+      if (filter === "active") return st.status !== "expired";
+      if (filter === "expired") return st.status === "expired";
+      if (filter === "expiring_tomorrow") return st.status === "expiring_tomorrow";
+      if (filter === "expiring_soon")
+        return st.status === "expiring_tomorrow" || st.status === "expiring_soon";
+      return true;
+    });
+  }, [data, search, filter]);
+
+  async function copyQuickAddLink() {
+    const url = `${window.location.origin}/admin/add`;
+    await navigator.clipboard.writeText(url);
+    setCopiedLink(true);
+    showToast("Quick-Add link copied! Save or bookmark on phone.");
+    setTimeout(() => setCopiedLink(false), 2500);
+  }
+
+  async function handleLogout() {
+    await logoutOwnerFn();
+    setAuthenticated(false);
+    setData(null);
+  }
+
+  async function handleLogoutAllDevices() {
+    if (!window.confirm("Log out ALL saved phones/devices everywhere? Every device will need password again.")) {
+      return;
+    }
+    await logoutAllDevicesFn();
+    setAuthenticated(false);
+    setData(null);
+  }
+
+  async function handleDeleteMember(m: GymMember) {
+    if (!window.confirm(`Delete member ${m.name}? This cannot be undone.`)) return;
+    await deleteMemberFn({ data: { memberId: m.id } });
+    showToast(`Deleted ${m.name}`);
+    await refreshDashboard();
+  }
+
+  async function handleSendWa(m: GymMember, kind: "welcome" | "reminder") {
+    const res = await sendMemberWhatsAppFn({ data: { memberId: m.id, kind } });
+    showToast(
+      res.log.status === "sent" || res.log.status === "queued"
+        ? `WhatsApp ${kind} queued for ${m.name}`
+        : `WhatsApp ${res.log.status}: ${res.log.error || "Bot offline"}`,
+    );
+    await refreshDashboard();
+  }
+
+  async function handleDeletePlan(p: GymPlan) {
+    if (!window.confirm(`Delete plan "${p.name}"?`)) return;
+    await deletePlanFn({ data: { planId: p.id } });
+    showToast(`Deleted plan ${p.name}`);
+    await refreshDashboard();
+  }
+
+  async function handleSaveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingSettings(true);
+    try {
+      await updateSettingsFn({
+        data: {
+          ownerWhatsapp: ownerWa.trim(),
+          gymName: gymName.trim(),
+          reminderDaysBefore: Math.max(1, Math.min(7, Number(reminderDays) || 1)),
+          autoWelcomeEnabled: autoWelcome,
+          autoReminderEnabled: autoReminder,
+        },
+      });
+      showToast("Settings saved!");
+      await refreshDashboard();
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  async function handleRunReminders(forceAllTomorrow = false) {
+    setReminderRunning(true);
+    try {
+      const summary = await runReminderCheckNowFn({ data: { forceAllTomorrow } });
+      setLastReminderRun(summary);
+      showToast(
+        `Checked! Expiring: ${summary.expiringCount}, Sent: ${summary.memberRemindersSent}`,
+      );
+      await refreshDashboard();
+    } finally {
+      setReminderRunning(false);
+    }
+  }
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#09090b] text-white flex items-center justify-center">
+        <div className="flex items-center gap-2 text-sm text-zinc-400">
+          <RefreshCw className="h-4 w-4 animate-spin text-primary" />
+          <span>Loading Owner Dashboard...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return (
+      <OwnerLoginCard
+        usingDefaultPassword={usingDefaultPassword}
+        onSuccess={() => void boot()}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#09090b] text-white pb-20">
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full border border-primary/40 bg-[#121217] px-5 py-2.5 text-xs font-semibold text-white shadow-2xl">
+          {toast}
+        </div>
+      )}
+
+      {/* Top Sticky Owner Bar */}
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#09090b]/95 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <Link to="/" className="flex h-9 w-9 items-center justify-center rounded bg-primary font-display text-xl text-white">
+              GT
+            </Link>
+            <div>
+              <h1 className="font-display text-2xl leading-none text-white">
+                Owner <span className="text-primary">Dashboard</span>
+              </h1>
+              <p className="text-[11px] text-zinc-400">
+                DB:{" "}
+                <span className={data?.storageMode === "postgres" ? "text-emerald-400" : "text-amber-400"}>
+                  {data?.storageMode === "postgres" ? "PostgreSQL Connected" : "Local Dev JSON"}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void copyQuickAddLink()}
+              className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-primary"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-primary" />}
+              <span className="hidden sm:inline">Copy Quick-Add Link</span>
+              <span className="sm:hidden">Shortcut</span>
+            </button>
+
+            <Link
+              to="/admin/add"
+              className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-primary"
+            >
+              <ExternalLink className="h-3.5 w-3.5 text-primary" />
+              <span className="hidden sm:inline">Open /admin/add</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="skew-btn flex items-center gap-1.5 bg-primary px-4 py-2 font-display text-base uppercase tracking-wider text-white"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Member</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              title="Lock this device"
+              className="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-400 hover:border-rose-500/40 hover:text-rose-300"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-4 pt-6 space-y-6">
+        {/* Config Warnings */}
+        {(data?.usingDefaultPassword || data?.storageMode === "local-json") && (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-amber-300">Production Deployment Checklist</p>
+                <p className="text-amber-200/80">
+                  {data.usingDefaultPassword && "• Set ADMIN_PASSWORD in Vercel/.env (currently using default dev password). "}
+                  {data.storageMode === "local-json" && "• Add DATABASE_URL (Supabase/Neon Postgres) before deploying to Vercel so member data persists."}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleLogoutAllDevices()}
+              className="shrink-0 rounded-lg border border-amber-400/30 bg-black/30 px-3 py-1.5 font-semibold text-amber-200 hover:bg-black/50"
+            >
+              Log Out All Devices
+            </button>
+          </div>
+        )}
+
+        {/* 4 Key Stats */}
+        <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <button
+            type="button"
+            onClick={() => {
+              setTab("members");
+              setFilter("all");
+            }}
+            className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4 sm:p-5 text-left hover:border-white/20 transition-all"
+          >
+            <div className="flex items-center justify-between text-zinc-400">
+              <span className="text-xs font-semibold uppercase tracking-wider">Total Members</span>
+              <Users className="h-4 w-4 text-primary" />
+            </div>
+            <p className="mt-2 font-display text-4xl sm:text-5xl text-white">{stats.total}</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setTab("members");
+              setFilter("active");
+            }}
+            className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4 sm:p-5 text-left hover:border-emerald-500/30 transition-all"
+          >
+            <div className="flex items-center justify-between text-zinc-400">
+              <span className="text-xs font-semibold uppercase tracking-wider">Active Plans</span>
+              <UserCheck className="h-4 w-4 text-emerald-400" />
+            </div>
+            <p className="mt-2 font-display text-4xl sm:text-5xl text-emerald-400">{stats.active}</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setTab("members");
+              setFilter("expiring_tomorrow");
+            }}
+            className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-4 sm:p-5 text-left hover:border-amber-400 transition-all"
+          >
+            <div className="flex items-center justify-between text-amber-300">
+              <span className="text-xs font-semibold uppercase tracking-wider">Ending Today/Tmrw</span>
+              <AlertTriangle className="h-4 w-4 text-amber-400" />
+            </div>
+            <p className="mt-2 font-display text-4xl sm:text-5xl text-amber-300">
+              {stats.expiringTomorrow}
+            </p>
+          </button>
+
+          <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4 sm:p-5">
+            <div className="flex items-center justify-between text-zinc-400">
+              <span className="text-xs font-semibold uppercase tracking-wider">Collected</span>
+              <IndianRupee className="h-4 w-4 text-primary" />
+            </div>
+            <p className="mt-2 font-display text-3xl sm:text-5xl text-primary truncate">
+              {formatInr(stats.revenue)}
+            </p>
+          </div>
+        </section>
+
+        {/* Mobile-Friendly Tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {[
+            { id: "members" as const, label: `Members (${stats.total})`, icon: Users },
+            { id: "plans" as const, label: `Plans & Prices (${data?.plans.length ?? 0})`, icon: Tag },
+            { id: "bot" as const, label: "WhatsApp Bot & Reminders", icon: QrCode },
+          ].map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all ${
+                  active
+                    ? "border-primary bg-primary text-white shadow-[0_0_20px_rgba(255,85,0,0.3)]"
+                    : "border-white/10 bg-[#121217] text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* TAB 1: MEMBERS */}
+        {tab === "members" && (
+          <section className="space-y-4">
+            {/* Search & Filter Row */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center justify-between">
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search member by name, phone or plan..."
+                  className="w-full rounded-xl border border-white/10 bg-[#121217] pl-10 pr-4 py-3 text-sm text-white placeholder-zinc-500 outline-none focus:border-primary"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                {(
+                  [
+                    ["all", "All"],
+                    ["expiring_tomorrow", "Ending Tmrw/Today"],
+                    ["expiring_soon", "Expiring ≤5d"],
+                    ["expired", "Expired"],
+                    ["active", "Active"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFilter(key)}
+                    className={`shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                      filter === key
+                        ? "border-primary bg-primary/20 text-primary"
+                        : "border-white/10 bg-[#121217] text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredMembers.length === 0 ? (
+              <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-10 text-center space-y-3">
+                <p className="font-display text-3xl text-zinc-300">No Members Found</p>
+                <p className="text-sm text-zinc-500">
+                  {data?.members.length === 0
+                    ? "Tap '+ Add Member' to add your first customer and send an automatic Welcome WhatsApp!"
+                    : "No members match the selected search or filter."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(true)}
+                  className="skew-btn inline-flex items-center gap-2 bg-primary px-6 py-3 font-display text-lg uppercase text-white"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Add First Member</span>
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                {filteredMembers.map((m) => {
+                  const st = getMemberExpiryStatus(m.expiryDate, data?.todayIst);
+                  const badgeClass =
+                    st.status === "expired"
+                      ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                      : st.status === "expiring_tomorrow"
+                        ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                        : st.status === "expiring_soon"
+                          ? "bg-orange-500/15 text-orange-300 border-orange-500/30"
+                          : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+
+                  const badgeLabel =
+                    st.daysLeft < 0
+                      ? `Expired ${Math.abs(st.daysLeft)}d ago`
+                      : st.daysLeft === 0
+                        ? "Expires Today!"
+                        : st.daysLeft === 1
+                          ? "Expiring Tomorrow!"
+                          : `${st.daysLeft}d left`;
+
+                  return (
+                    <div
+                      key={m.id}
+                      className="rounded-2xl border border-white/[0.08] bg-[#121217] p-5 flex flex-col justify-between gap-4 hover:border-white/20 transition-all"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="font-display text-2xl text-white">{m.name}</h3>
+                            <span className="rounded bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
+                              {m.batch}
+                            </span>
+                          </div>
+                          <a
+                            href={`tel:+${m.phone}`}
+                            className="mt-1 inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-primary"
+                          >
+                            <Phone className="h-3 w-3" /> +{m.phone}
+                          </a>
+                        </div>
+
+                        <span className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold ${badgeClass}`}>
+                          {badgeLabel}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/[0.06] bg-black/25 p-3 text-xs">
+                        <div>
+                          <p className="text-[10px] uppercase text-zinc-500">Plan & Fee</p>
+                          <p className="font-semibold text-white truncate">{m.planName}</p>
+                          <p className="text-primary font-bold">{formatInr(m.amountPaid)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] uppercase text-zinc-500">Joined</p>
+                          <p className="font-medium text-zinc-200">{formatDisplayDate(m.startDate)}</p>
+                          {m.bonusDays > 0 && (
+                            <p className="text-[10px] text-emerald-400 font-semibold">+{m.bonusDays}d bonus</p>
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-[10px] uppercase text-zinc-500">Expires On</p>
+                          <p className="font-semibold text-white">{formatDisplayDate(m.expiryDate)}</p>
+                          <p className="text-[10px] text-zinc-400">
+                            {m.reminderSentForExpiry === m.expiryDate ? "✓ Reminded" : "Auto-remind 1d prior"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {m.notes && <p className="text-xs text-zinc-400 italic">Note: {m.notes}</p>}
+
+                      {/* 1-Tap Mobile Actions */}
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setRenewTarget(m)}
+                          className="flex items-center gap-1.5 rounded-lg bg-primary/15 border border-primary/40 px-3 py-2 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-all"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          <span>Renew</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setBonusTarget(m)}
+                          className="flex items-center gap-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
+                        >
+                          <Gift className="h-3.5 w-3.5" />
+                          <span>+Bonus</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => void handleSendWa(m, st.daysLeft <= 2 ? "reminder" : "welcome")}
+                          className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-emerald-400 hover:text-emerald-300"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          <span>{st.daysLeft <= 2 ? "Send Reminder" : "Send Welcome"}</span>
+                        </button>
+
+                        <div className="ml-auto flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditTarget(m)}
+                            title="Edit Member"
+                            className="rounded-lg border border-white/10 bg-white/5 p-2 text-zinc-300 hover:border-primary hover:text-white"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteMember(m)}
+                            title="Delete Member"
+                            className="rounded-lg border border-white/10 bg-white/5 p-2 text-zinc-400 hover:border-rose-500/40 hover:text-rose-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 2: PLANS & PRICES */}
+        {tab === "plans" && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-3xl text-white">Membership Plans & Bonus Offers</h2>
+                <p className="text-xs text-zinc-400">
+                  Changes saved here automatically update the public Pricing page & Quick Add form.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPlanModal({ open: true, plan: null })}
+                className="skew-btn flex items-center gap-1.5 bg-primary px-5 py-2.5 font-display text-lg uppercase text-white"
+              >
+                <Plus className="h-4 w-4" />
+                <span>New Plan</span>
+              </button>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {data?.plans.map((p) => (
+                <div
+                  key={p.id}
+                  className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 ${
+                    p.hot ? "border-primary bg-[#191310]" : "border-white/[0.08] bg-[#121217]"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-2xl text-white">{p.name}</h3>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          p.active ? "bg-emerald-500/15 text-emerald-300" : "bg-zinc-700 text-zinc-400"
+                        }`}
+                      >
+                        {p.active ? "Live" : "Hidden"}
+                      </span>
+                    </div>
+                    <p className="mt-2 font-display text-4xl text-primary">
+                      {formatInr(p.price)}
+                      <span className="font-sans text-xs text-zinc-400">{p.perLabel}</span>
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-400">
+                      Duration: {p.durationMonths ? `${p.durationMonths} Month(s)` : `${p.durationDays} Days`}
+                      {p.bonusDays > 0 && <span className="text-emerald-400"> · +{p.bonusDays}d bonus</span>}
+                    </p>
+                    <p className="mt-2 text-xs text-zinc-400">{p.description}</p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPlanModal({ open: true, plan: p })}
+                      className="flex-1 rounded-xl border border-white/10 bg-white/5 py-2 text-xs font-bold text-white hover:border-primary"
+                    >
+                      Edit Price / Bonus
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeletePlan(p)}
+                      className="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-400 hover:text-rose-400"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* TAB 3: WHATSAPP BOT & REMINDERS */}
+        {tab === "bot" && (
+          <section className="grid gap-6 lg:grid-cols-2">
+            {/* Left Column: Baileys Bot QR & Connection */}
+            <div className="space-y-6">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                      Baileys WebSocket Bot
+                    </p>
+                    <h3 className="font-display text-2xl text-white">WhatsApp Connection</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void refreshBot()}
+                    className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-zinc-300 hover:border-primary flex items-center gap-1.5"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${botLoading ? "animate-spin" : ""}`} />
+                    Refresh
+                  </button>
+                </div>
+
+                {!botStatus?.configured ? (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 space-y-2">
+                    <p className="font-bold flex items-center gap-1.5">
+                      <WifiOff className="h-4 w-4" /> Bot URL Not Configured
+                    </p>
+                    <p>
+                      Run the included <code className="rounded bg-black/40 px-1">whatsapp-bot/</code> microservice and set{" "}
+                      <code className="rounded bg-black/40 px-1">WHATSAPP_BOT_URL</code> in <code className="rounded bg-black/40 px-1">.env</code>.
+                    </p>
+                  </div>
+                ) : botStatus.connected ? (
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-sm font-bold text-emerald-300">
+                        <Wifi className="h-4 w-4" /> WhatsApp Connected!
+                      </span>
+                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] text-emerald-300">
+                        Queue: {botStatus.queueLength}
+                      </span>
+                    </div>
+                    {botStatus.phoneNumber && (
+                      <p className="text-xs text-zinc-300">
+                        Linked Number: <strong>+{botStatus.phoneNumber}</strong>
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!window.confirm("Disconnect current WhatsApp number from bot?")) return;
+                        await logoutBotFn();
+                        await refreshBot();
+                      }}
+                      className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+                    >
+                      Disconnect / Switch Number
+                    </button>
+                  </div>
+                ) : botStatus.qrDataUrl ? (
+                  <div className="rounded-xl border border-white/10 bg-black/40 p-5 text-center space-y-3">
+                    <p className="text-xs font-semibold text-zinc-200">
+                      Open WhatsApp → Linked Devices → Link a Device & Scan:
+                    </p>
+                    <img
+                      src={botStatus.qrDataUrl}
+                      alt="WhatsApp Link QR Code"
+                      className="mx-auto h-56 w-56 rounded-xl bg-white p-2"
+                    />
+                    <p className="text-[11px] text-zinc-400">QR auto-refreshes automatically.</p>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200 space-y-1.5">
+                    <p className="font-bold flex items-center gap-1.5">
+                      <WifiOff className="h-4 w-4" /> Bot Unreachable
+                    </p>
+                    <p>{botStatus.error || "Make sure whatsapp-bot server is running."}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Owner Settings & Manual Trigger */}
+              <form
+                onSubmit={handleSaveSettings}
+                className="rounded-2xl border border-white/[0.08] bg-[#121217] p-6 space-y-4"
+              >
+                <div className="flex items-center gap-2">
+                  <Settings className="h-4 w-4 text-primary" />
+                  <h3 className="font-display text-2xl text-white">Reminder & Owner Settings</h3>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">
+                    Owner WhatsApp Number (receives daily expiry summary)
+                  </label>
+                  <input
+                    value={ownerWa}
+                    onChange={(e) => setOwnerWa(e.target.value)}
+                    placeholder="919876543210"
+                    required
+                    className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs text-zinc-400">Gym Name in Messages</label>
+                    <input
+                      value={gymName}
+                      onChange={(e) => setGymName(e.target.value)}
+                      required
+                      className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-zinc-400">Remind Days Before</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={7}
+                      value={reminderDays}
+                      onChange={(e) => setReminderDays(e.target.value)}
+                      className="w-full rounded-xl border border-white/10 bg-[#16161d] px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2 text-xs text-zinc-300">
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoWelcome}
+                      onChange={(e) => setAutoWelcome(e.target.checked)}
+                      className="accent-[#ff5500]"
+                    />
+                    Auto-send Welcome WhatsApp when new member joins
+                  </label>
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoReminder}
+                      onChange={(e) => setAutoReminder(e.target.checked)}
+                      className="accent-[#ff5500]"
+                    />
+                    Auto-send Expiry Reminders 1 day before end (Daily 9:00 AM IST Cron)
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <button
+                    type="submit"
+                    disabled={savingSettings}
+                    className="skew-btn bg-primary px-6 py-2.5 font-display text-lg uppercase text-white"
+                  >
+                    {savingSettings ? "Saving..." : "Save Settings"}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={reminderRunning}
+                    onClick={() => void handleRunReminders(false)}
+                    className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-zinc-200 hover:border-primary"
+                  >
+                    <Send className={`h-3.5 w-3.5 text-primary ${reminderRunning ? "animate-pulse" : ""}`} />
+                    <span>{reminderRunning ? "Running..." : "Run Daily Reminder Check Now"}</span>
+                  </button>
+                </div>
+
+                {lastReminderRun && (
+                  <div className="rounded-xl border border-white/10 bg-black/30 p-3 text-xs text-zinc-300 space-y-1">
+                    <p>
+                      Target Expiry Date: <strong>{formatDisplayDate(lastReminderRun.targetExpiryDate)}</strong>
+                    </p>
+                    <p>
+                      Members Due: <strong>{lastReminderRun.expiringCount}</strong> · Sent:{" "}
+                      <strong className="text-emerald-400">{lastReminderRun.memberRemindersSent}</strong> · Owner Alert:{" "}
+                      <strong>{lastReminderRun.ownerAlertSent ? "Yes" : "No"}</strong>
+                    </p>
+                  </div>
+                )}
+
+                <div className="pt-2 border-t border-white/[0.06] flex justify-between items-center text-xs">
+                  <span className="text-zinc-500">Security: Revoke saved logins everywhere</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleLogoutAllDevices()}
+                    className="text-rose-400 hover:underline font-semibold"
+                  >
+                    Log Out All Devices
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Right Column: Recent WhatsApp Delivery Logs */}
+            <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                    Audit History
+                  </p>
+                  <h3 className="font-display text-2xl text-white">WhatsApp Message Logs</h3>
+                </div>
+                <span className="text-xs text-zinc-500">Latest {data?.logs.length ?? 0}</span>
+              </div>
+
+              {!data?.logs.length ? (
+                <p className="text-xs text-zinc-500 py-8 text-center">
+                  No WhatsApp messages logged yet. Add a member or run reminders to test!
+                </p>
+              ) : (
+                <div className="space-y-3 max-h-[640px] overflow-y-auto pr-1">
+                  {data.logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="rounded-xl border border-white/[0.06] bg-black/30 p-3.5 text-xs space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-semibold text-white truncate">{log.memberName}</span>
+                          <span className="text-zinc-500">+{log.phone}</span>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            log.status === "sent" || log.status === "queued"
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : log.status === "bot_offline"
+                                ? "bg-amber-500/15 text-amber-300"
+                                : "bg-rose-500/15 text-rose-300"
+                          }`}
+                        >
+                          {log.status}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-400 line-clamp-2 whitespace-pre-line">
+                        {log.message}
+                      </p>
+                      {log.error && <p className="text-[10px] text-amber-300">{log.error}</p>}
+                      <p className="text-[10px] text-zinc-500">
+                        {log.type.replace("_", " ").toUpperCase()} ·{" "}
+                        {new Date(log.createdAt).toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* Quick Add Modal */}
+      {showAddModal && data && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl">
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              className="absolute right-4 top-4 z-10 rounded-lg bg-white/10 p-1.5 text-zinc-300 hover:bg-white/20"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <QuickAddForm
+              plans={data.plans}
+              compact
+              onAdded={() => {
+                void refreshDashboard();
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {renewTarget && data && (
+        <RenewMemberModal
+          member={renewTarget}
+          plans={data.plans}
+          onClose={() => setRenewTarget(null)}
+          onDone={() => {
+            setRenewTarget(null);
+            showToast("Membership renewed!");
+            void refreshDashboard();
+          }}
+        />
+      )}
+
+      {bonusTarget && (
+        <BonusDaysModal
+          member={bonusTarget}
+          onClose={() => setBonusTarget(null)}
+          onDone={() => {
+            setBonusTarget(null);
+            showToast("Bonus days added!");
+            void refreshDashboard();
+          }}
+        />
+      )}
+
+      {editTarget && (
+        <EditMemberModal
+          member={editTarget}
+          onClose={() => setEditTarget(null)}
+          onDone={() => {
+            setEditTarget(null);
+            showToast("Member updated!");
+            void refreshDashboard();
+          }}
+        />
+      )}
+
+      {planModal.open && (
+        <EditPlanModal
+          plan={planModal.plan}
+          onClose={() => setPlanModal({ open: false, plan: null })}
+          onDone={() => {
+            setPlanModal({ open: false, plan: null });
+            showToast("Plan saved & synced with public site!");
+            void refreshDashboard();
+          }}
+        />
+      )}
+    </div>
+  );
+}

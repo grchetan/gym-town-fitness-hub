@@ -5,8 +5,8 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { nitro } from "nitro/vite";
 
 export default defineConfig(({ command }) => {
-  const isVercel = Boolean(process.env.VERCEL);
-  const nitroPreset = isVercel ? "vercel" : (process.env.NITRO_PRESET || "node-server");
+  const isVercel = Boolean(process.env["VERCEL"]);
+  const nitroPreset = isVercel ? "vercel" : (process.env["NITRO_PRESET"] || "node-server");
 
   return {
     resolve: {

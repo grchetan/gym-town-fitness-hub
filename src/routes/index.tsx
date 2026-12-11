@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Layout, SectionTitle, PricingGrid, EnquiryForm, GYM } from "@/components/site";
+import { getPublicPlansFn } from "@/server/admin-fns";
 import {
   Flame,
   Award,
@@ -54,6 +55,13 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  loader: async () => {
+    try {
+      return { plans: await getPublicPlansFn() };
+    } catch {
+      return { plans: [] };
+    }
+  },
   component: Index,
 });
 
@@ -335,6 +343,7 @@ function BmiCalculator() {
 }
 
 function Index() {
+  const { plans } = Route.useLoaderData();
   const [i, setI] = useState(0);
 
   useEffect(() => {
@@ -718,7 +727,7 @@ function Index() {
           }
           sub="No hidden maintenance charges. Every plan gives full gym floor access with complimentary guidance."
         />
-        <PricingGrid />
+        <PricingGrid plans={plans} />
       </section>
 
       {/* Member Testimonials with Real Avatars */}

@@ -18,6 +18,7 @@ import {
   Twitter,
 } from "lucide-react";
 import { CustomCursor } from "./cursor";
+import { type GymPlan, formatInr } from "@/lib/gym-types";
 
 export const GYM = {
   name: "Gym Town Fitness Hub",
@@ -313,9 +314,15 @@ function Footer() {
 
       <div className="mx-auto mt-14 max-w-7xl border-t border-white/[0.06] px-5 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
         <p>© {new Date().getFullYear()} Gym Town Fitness Hub, Indore. All Rights Reserved.</p>
-        <p className="flex items-center gap-1">
-          Made for fitness champions <Flame className="h-3.5 w-3.5 text-primary" /> Indore
-        </p>
+        <div className="flex items-center gap-4">
+          <Link to="/admin" className="text-zinc-500 hover:text-primary transition-colors">
+            Owner Portal
+          </Link>
+          <span className="text-zinc-700">•</span>
+          <p className="flex items-center gap-1">
+            Made for fitness champions <Flame className="h-3.5 w-3.5 text-primary" /> Indore
+          </p>
+        </div>
       </div>
     </footer>
   );
@@ -344,10 +351,23 @@ export function SectionTitle({
   );
 }
 
-export function PricingGrid() {
+export function PricingGrid({ plans }: { plans?: GymPlan[] }) {
+  const items = plans?.length
+    ? plans.map((p) => ({
+        name: p.name,
+        price: formatInr(p.price),
+        per: p.perLabel,
+        desc: p.description,
+        hot: p.hot,
+        badge: p.badge,
+        bonusDays: p.bonusDays,
+        perks: p.perks,
+      }))
+    : PLANS.map((p) => ({ ...p, bonusDays: 0, badge: p.badge ?? null, hot: Boolean(p.hot) }));
+
   return (
     <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-      {PLANS.map((p) => (
+      {items.map((p) => (
         <div
           key={p.name}
           className={`interactive-card relative flex flex-col rounded-xl border p-7 transition-all duration-300 ${
@@ -356,13 +376,20 @@ export function PricingGrid() {
               : "border-white/[0.08] bg-[#121217] hover:border-white/20 hover:bg-[#16161d]"
           }`}
         >
-          {p.hot && (
+          {(p.hot || p.badge) && (
             <span className="absolute -top-3.5 left-6 rounded-full bg-primary px-4 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-[0_0_15px_rgba(255,85,0,0.6)]">
               {p.badge || "Most Popular"}
             </span>
           )}
 
-          <h3 className="font-display text-3xl tracking-wide text-white">{p.name}</h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display text-3xl tracking-wide text-white">{p.name}</h3>
+            {p.bonusDays > 0 && (
+              <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                +{p.bonusDays}d Bonus
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-xs text-zinc-400 min-h-[32px]">{p.desc}</p>
 
           <div className="mt-6 flex items-baseline gap-1">

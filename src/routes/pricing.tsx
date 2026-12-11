@@ -1,6 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Layout, SectionTitle, PricingGrid, GYM } from "@/components/site";
-import { Check, ShieldCheck, Flame, ArrowRight, HelpCircle } from "lucide-react";
+import { getPublicPlansFn } from "@/server/admin-fns";
+import { Check, ShieldCheck, Flame, ArrowRight } from "lucide-react";
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
@@ -17,10 +18,18 @@ export const Route = createFileRoute("/pricing")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  loader: async () => {
+    try {
+      return { plans: await getPublicPlansFn() };
+    } catch {
+      return { plans: [] };
+    }
+  },
   component: PricingPage,
 });
 
 function PricingPage() {
+  const { plans } = Route.useLoaderData();
   return (
     <Layout>
       <div className="relative pt-36 pb-24">
@@ -36,7 +45,7 @@ function PricingPage() {
             sub="Pick a plan that fits your ambition. Includes full gym floor access, locker rooms, parking, and trainer support."
           />
 
-          <PricingGrid />
+          <PricingGrid plans={plans} />
 
           {/* Membership Highlights */}
           <div className="mt-20 grid gap-6 sm:grid-cols-3">
