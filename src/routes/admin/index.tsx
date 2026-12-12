@@ -909,7 +909,12 @@ function AdminDashboardPage() {
                   </button>
                 </div>
 
-                {!botStatus?.configured ? (
+                {botStatus === null ? (
+                  <div className="rounded-xl border border-zinc-800 bg-[#0c0c10] p-4 text-xs text-zinc-400 flex items-center gap-2">
+                    <RefreshCw className="h-4 w-4 animate-spin text-orange-400" />
+                    <span>Checking WhatsApp bot connection...</span>
+                  </div>
+                ) : !botStatus.configured ? (
                   <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 space-y-2">
                     <p className="font-bold flex items-center gap-1.5">
                       <WifiOff className="h-4 w-4" /> Bot URL Not Configured
