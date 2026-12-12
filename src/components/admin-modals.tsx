@@ -390,6 +390,7 @@ export function EditMemberModal({
   const [batch, setBatch] = useState(member.batch);
   const [amountPaid, setAmountPaid] = useState(String(member.amountPaid));
   const [expiryDate, setExpiryDate] = useState(member.expiryDate);
+  const [referredBy, setReferredBy] = useState(member.referredBy ?? "");
   const [notes, setNotes] = useState(member.notes);
   const [loading, setLoading] = useState(false);
 
@@ -405,6 +406,7 @@ export function EditMemberModal({
           batch,
           amountPaid: Math.max(0, Number(amountPaid) || 0),
           expiryDate,
+          referredBy: referredBy.trim(),
           notes: notes.trim(),
         },
       });
@@ -455,6 +457,15 @@ export function EditMemberModal({
             <option value="Ladies Batch">Ladies Batch</option>
             <option value="Personal Training">Personal Training</option>
           </select>
+        </div>
+        <div>
+          <label className={labelClass}>Referred By / Reference</label>
+          <input
+            value={referredBy}
+            onChange={(e) => setReferredBy(e.target.value)}
+            placeholder="Optional (friend, trainer, source)"
+            className={inputClass}
+          />
         </div>
         <div>
           <label className={labelClass}>Notes</label>

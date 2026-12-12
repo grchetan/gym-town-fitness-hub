@@ -47,6 +47,7 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
 
   const [bonusDays, setBonusDays] = useState<string>(String(initialPlan?.bonusDays ?? 0));
   const [notes, setNotes] = useState("");
+  const [referredBy, setReferredBy] = useState("");
   const [sendWelcome, setSendWelcome] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
@@ -116,6 +117,7 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
           durationDays,
           bonusDays: parsedBonus,
           notes: notes.trim(),
+          referredBy: referredBy.trim(),
           sendWelcome,
         },
       });
@@ -123,6 +125,7 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
       setName("");
       setPhone("");
       setNotes("");
+      setReferredBy("");
       onAdded?.(res.member, res.welcomeLog);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add member");
@@ -210,6 +213,12 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
               <div className="flex items-center justify-between py-2.5">
                 <span className="text-zinc-500">Bonus Days</span>
                 <span className="font-semibold text-emerald-400">+{member.bonusDays} Extra Days</span>
+              </div>
+            )}
+            {member.referredBy && (
+              <div className="flex items-center justify-between py-2.5">
+                <span className="text-zinc-500">Referred By</span>
+                <span className="font-medium text-zinc-200">{member.referredBy}</span>
               </div>
             )}
             <div className="flex items-center justify-between py-2.5">
@@ -500,13 +509,25 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
         </div>
       </div>
 
-      <div>
-        <input
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Optional note (e.g. Discount given, goal: fat loss)"
-          className={inputClass}
-        />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label className={labelClass}>Referred By / Reference (Optional)</label>
+          <input
+            value={referredBy}
+            onChange={(e) => setReferredBy(e.target.value)}
+            placeholder="e.g. Friend Rohit, Coach, Instagram"
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label className={labelClass}>Notes (Optional)</label>
+          <input
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="e.g. Discount given, goal: fat loss"
+            className={inputClass}
+          />
+        </div>
       </div>
 
       {/* Live Expiry & Auto Reminder Preview */}

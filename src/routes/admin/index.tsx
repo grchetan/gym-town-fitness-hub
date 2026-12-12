@@ -28,6 +28,8 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
+  FileSpreadsheet,
+  Download,
 } from "lucide-react";
 import {
   type DashboardData,
@@ -79,7 +81,7 @@ export const Route = createFileRoute("/admin/")({
   component: AdminDashboardPage,
 });
 
-type TabKey = "members" | "plans" | "bot";
+type TabKey = "members" | "sheet" | "plans" | "bot";
 type MemberFilter = "all" | "expiring_tomorrow" | "expiring_soon" | "expired" | "active";
 
 function AdminDashboardPage() {
@@ -134,6 +136,7 @@ function AdminDashboardPage() {
   const [sendingWaIds, setSendingWaIds] = useState<Record<string, boolean>>({});
   const [sentWaIds, setSentWaIds] = useState<Record<string, boolean>>({});
   const [clearingLogs, setClearingLogs] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const sendingWaLockRef = useRef<Set<string>>(new Set());
   const clearingLogsLockRef = useRef(false);
 
@@ -152,6 +155,89 @@ function AdminDashboardPage() {
     setAutoWelcome(dash.settings.autoWelcomeEnabled);
     setAutoReminder(dash.settings.autoReminderEnabled);
   }, []);
+
+  async function handleManualRefresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await refreshDashboard();
+      if (tab === "bot") {
+        await refreshBot();
+      }
+      showToast("Records refreshed!");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  function handleExportCsv() {
+    if (!filteredMembers.length) {
+      showToast("No member records to export.");
+      return;
+    }
+    const escapeCsv = (val: string | number) => {
+      const s = String(val ?? "").replace(/"/g, '""');
+      return `"${s}"`;
+    };
+    const headers = [
+      "Sr No",
+      "Name",
+      "Phone",
+      "Batch",
+      "Plan",
+      "Fees (INR)",
+      "Payment Mode",
+      "Join Date",
+      "Bonus Days",
+      "Expiry Date",
+      "Days Left",
+      "Status",
+      "Welcome Status",
+      "Reminder Date",
+      "Referred By",
+      "Notes",
+    ];
+    const rows = filteredMembers.map((m, idx) => {
+      const st = getMemberExpiryStatus(m.expiryDate, data?.todayIst);
+      const statusText =
+        st.status === "expired"
+          ? `Expired (${Math.abs(st.daysLeft)}d ago)`
+          : st.status === "expiring_tomorrow"
+            ? "Expiring Tomorrow"
+            : st.daysLeft === 0
+              ? "Expires Today"
+              : `Active (${st.daysLeft}d left)`;
+      return [
+        idx + 1,
+        m.name,
+        `+${m.phone}`,
+        m.batch,
+        m.planName,
+        m.amountPaid,
+        m.paymentMode,
+        m.startDate,
+        m.bonusDays,
+        m.expiryDate,
+        st.daysLeft,
+        statusText,
+        m.welcomeSentAt ? "Sent" : "Pending",
+        addDaysToDateString(m.expiryDate, -1),
+        m.referredBy || "",
+        m.notes || "",
+      ]
+        .map(escapeCsv)
+        .join(",");
+    });
+    const csvContent = "\uFEFF" + [headers.map(escapeCsv).join(","), ...rows].join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `gym-town-members-${data?.todayIst || "sheet"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Excel (.csv) sheet downloaded!");
+  }
 
   const refreshBot = useCallback(async () => {
     setBotLoading(true);
@@ -224,7 +310,11 @@ function AdminDashboardPage() {
     const q = search.trim().toLowerCase();
     return data.members.filter((m) => {
       const matchesSearch =
-        !q || m.name.toLowerCase().includes(q) || m.phone.includes(q) || m.planName.toLowerCase().includes(q);
+        !q ||
+        m.name.toLowerCase().includes(q) ||
+        m.phone.includes(q) ||
+        m.planName.toLowerCase().includes(q) ||
+        (m.referredBy ?? "").toLowerCase().includes(q);
       if (!matchesSearch) return false;
 
       const st = getMemberExpiryStatus(m.expiryDate, data.todayIst);
@@ -412,6 +502,17 @@ function AdminDashboardPage() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              disabled={refreshing}
+              onClick={() => void handleManualRefresh()}
+              title="Refresh Members & Status"
+              className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151c] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 active:scale-95 transition-all disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 text-orange-400 ${refreshing ? "animate-spin" : ""}`} />
+              <span className="hidden lg:inline">{refreshing ? "Refreshing..." : "Refresh"}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => void copyQuickAddLink()}
               title="Copy Quick-Add shortcut link"
               className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151c] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 transition-colors"
@@ -538,9 +639,10 @@ function AdminDashboardPage() {
         </section>
 
         {/* Segmented Pill Tab Bar */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-zinc-800/90 bg-[#111116] p-1.5 sm:inline-flex sm:w-auto">
+        <div className="grid grid-cols-2 sm:inline-flex sm:w-auto gap-1.5 rounded-2xl border border-zinc-800/90 bg-[#111116] p-1.5">
           {[
             { id: "members" as const, label: `Members (${stats.total})`, short: `Members`, icon: Users },
+            { id: "sheet" as const, label: `Excel Sheet`, short: `Excel Sheet`, icon: FileSpreadsheet },
             { id: "plans" as const, label: `Prices & Plans (${data?.plans.length ?? 0})`, short: `Prices`, icon: Tag },
             { id: "bot" as const, label: "WhatsApp & Logs", short: "WhatsApp", icon: QrCode },
           ].map((t) => {
@@ -793,7 +895,16 @@ function AdminDashboardPage() {
                         );
                       })()}
 
-                      {m.notes && <p className="text-xs text-zinc-400 italic">Note: {m.notes}</p>}
+                      {(m.referredBy || m.notes) && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
+                          {m.referredBy && (
+                            <span>
+                              Ref: <strong className="text-zinc-200 font-medium">{m.referredBy}</strong>
+                            </span>
+                          )}
+                          {m.notes && <span className="italic">Note: {m.notes}</span>}
+                        </div>
+                      )}
 
                       {/* Balanced 4-Button Action Bar */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5 border-t border-zinc-800/70">
@@ -857,6 +968,250 @@ function AdminDashboardPage() {
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 2: EXCEL SHEET (SPREADSHEET DATA RECORD VIEW) */}
+        {tab === "sheet" && (
+          <section className="space-y-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center justify-between">
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Filter sheet by name, phone, plan or referral..."
+                  className="w-full rounded-xl border border-zinc-800 bg-[#111116] pl-10 pr-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-orange-500"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    ["all", `All (${stats.total})`],
+                    ["active", `Active (${stats.active})`],
+                    ["expiring_tomorrow", `Tmrw/Today (${stats.expiringTomorrow})`],
+                    ["expiring_soon", "Expiring ≤5d"],
+                    ["expired", `Expired (${stats.expired})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFilter(key)}
+                    className={`shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                      filter === key
+                        ? "border-orange-500 bg-orange-500/15 text-orange-300"
+                        : "border-zinc-800 bg-[#111116] text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  disabled={refreshing}
+                  onClick={() => void handleManualRefresh()}
+                  className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#18181f] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-700 active:scale-95 transition-all disabled:opacity-60"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 text-orange-400 ${refreshing ? "animate-spin" : ""}`} />
+                  <span>Refresh</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20 active:scale-95 transition-all"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Export Excel</span>
+                </button>
+              </div>
+            </div>
+
+            {filteredMembers.length === 0 ? (
+              <div className="rounded-2xl border border-zinc-800 bg-[#111116] p-10 text-center space-y-3">
+                <p className="font-display text-3xl text-zinc-200">No Records Match</p>
+                <p className="text-sm text-zinc-500">
+                  Change filter or tap Add Member to add a new customer row.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-[#0d0d12] shadow-xl">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[1080px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-zinc-800 bg-[#171720] text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                        <th className="border-r border-zinc-800/80 px-3 py-3 w-10 text-center">#</th>
+                        <th className="border-r border-zinc-800/80 px-3.5 py-3">Member Name</th>
+                        <th className="border-r border-zinc-800/80 px-3.5 py-3">WhatsApp</th>
+                        <th className="border-r border-zinc-800/80 px-3 py-3">Batch</th>
+                        <th className="border-r border-zinc-800/80 px-3.5 py-3">Plan</th>
+                        <th className="border-r border-zinc-800/80 px-3 py-3 text-right">Fees</th>
+                        <th className="border-r border-zinc-800/80 px-3 py-3">Joined</th>
+                        <th className="border-r border-zinc-800/80 px-3 py-3 text-center">Bonus</th>
+                        <th className="border-r border-zinc-800/80 px-3 py-3">Expiry Date</th>
+                        <th className="border-r border-zinc-800/80 px-3 py-3">Status</th>
+                        <th className="border-r border-zinc-800/80 px-3 py-3">WhatsApp Msg</th>
+                        <th className="border-r border-zinc-800/80 px-3 py-3">Referred By</th>
+                        <th className="px-3.5 py-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-800/80 tabular-nums">
+                      {filteredMembers.map((m, idx) => {
+                        const st = getMemberExpiryStatus(m.expiryDate, data?.todayIst);
+                        const memberLogs = logsByMemberId.get(m.id) ?? [];
+                        const hasSentWelcome =
+                          Boolean(m.welcomeSentAt) ||
+                          memberLogs.some(
+                            (l) => l.type === "welcome" && (l.status === "sent" || l.status === "queued"),
+                          );
+                        const statusBadge =
+                          st.status === "expired"
+                            ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                            : st.status === "expiring_tomorrow"
+                              ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                              : st.status === "expiring_soon"
+                                ? "bg-orange-500/15 text-orange-300 border-orange-500/30"
+                                : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+                        const statusText =
+                          st.daysLeft < 0
+                            ? `Expired (${Math.abs(st.daysLeft)}d)`
+                            : st.daysLeft === 0
+                              ? "Expires Today"
+                              : st.daysLeft === 1
+                                ? "Tomorrow (1d)"
+                                : `Active (${st.daysLeft}d)`;
+
+                        return (
+                          <tr
+                            key={m.id}
+                            className="even:bg-[#111118] hover:bg-orange-500/[0.06] transition-colors"
+                          >
+                            <td className="border-r border-zinc-800/70 px-3 py-2.5 text-center text-zinc-500 font-semibold">
+                              {idx + 1}
+                            </td>
+                            <td className="border-r border-zinc-800/70 px-3.5 py-2.5 font-semibold text-white whitespace-nowrap">
+                              {m.name}
+                            </td>
+                            <td className="border-r border-zinc-800/70 px-3.5 py-2.5 whitespace-nowrap">
+                              <a href={`tel:+${m.phone}`} className="text-zinc-300 hover:text-orange-400">
+                                +{m.phone}
+                              </a>
+                            </td>
+                            <td className="border-r border-zinc-800/70 px-3 py-2.5 text-zinc-300 whitespace-nowrap">
+                              {m.batch}
+                            </td>
+                            <td className="border-r border-zinc-800/70 px-3.5 py-2.5 font-medium text-zinc-200 whitespace-nowrap">
+                              {m.planName}
+                            </td>
+                            <td className="border-r border-zinc-800/70 px-3 py-2.5 text-right whitespace-nowrap">
+                              <span className="font-bold text-orange-400">{formatInr(m.amountPaid)}</span>
+                              <span className="ml-1 text-[10px] text-zinc-500">({m.paymentMode})</span>
+                            </td>
+                            <td className="border-r border-zinc-800/70 px-3 py-2.5 text-zinc-300 whitespace-nowrap">
+                              {formatDisplayDate(m.startDate)}
+                            </td>
+                            <td className="border-r border-zinc-800/70 px-3 py-2.5 text-center whitespace-nowrap">
+                              {m.bonusDays > 0 ? (
+                                <span className="text-emerald-400 font-semibold">+{m.bonusDays}d</span>
+                              ) : (
+                                <span className="text-zinc-600">—</span>
+                              )}
+                            </td>
+                            <td className="border-r border-zinc-800/70 px-3 py-2.5 font-semibold text-white whitespace-nowrap">
+                              {formatDisplayDate(m.expiryDate)}
+                            </td>
+                            <td className="border-r border-zinc-800/70 px-3 py-2.5 whitespace-nowrap">
+                              <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusBadge}`}>
+                                {statusText}
+                              </span>
+                            </td>
+                            <td className="border-r border-zinc-800/70 px-3 py-2.5 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  hasSentWelcome
+                                    ? "bg-emerald-500/15 text-emerald-300"
+                                    : "bg-zinc-800 text-zinc-400"
+                                }`}
+                              >
+                                {hasSentWelcome ? "Welcome Sent" : "Pending"}
+                              </span>
+                            </td>
+                            <td className="border-r border-zinc-800/70 px-3 py-2.5 text-zinc-300 max-w-[140px] truncate">
+                              {m.referredBy || <span className="text-zinc-600">—</span>}
+                            </td>
+                            <td className="px-3 py-2 whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setRenewTarget(m)}
+                                  title="Renew"
+                                  className="rounded-lg border border-orange-500/35 bg-orange-500/15 px-2 py-1 text-[10px] font-bold text-orange-300 hover:bg-orange-500 hover:text-white active:scale-95 transition-all"
+                                >
+                                  Renew
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={Boolean(sendingWaIds[m.id])}
+                                  onClick={() => void handleSendWa(m, st.daysLeft <= 2 ? "reminder" : "welcome")}
+                                  title="Send WhatsApp"
+                                  className="rounded-lg border border-zinc-800 bg-[#18181f] p-1.5 text-zinc-300 hover:border-emerald-500/50 hover:text-emerald-300 active:scale-95 transition-all disabled:opacity-50"
+                                >
+                                  {sendingWaIds[m.id] ? (
+                                    <Loader2 className="h-3 w-3 animate-spin text-orange-400" />
+                                  ) : (
+                                    <MessageCircle className="h-3 w-3" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setHistoryTarget(m)}
+                                  title="History"
+                                  className="rounded-lg border border-zinc-800 bg-[#18181f] p-1.5 text-zinc-300 hover:border-orange-500/50 hover:text-white active:scale-95 transition-all"
+                                >
+                                  <History className="h-3 w-3 text-orange-400" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditTarget(m)}
+                                  title="Edit"
+                                  className="rounded-lg border border-zinc-800 bg-[#18181f] p-1.5 text-zinc-300 hover:border-orange-500/50 hover:text-white active:scale-95 transition-all"
+                                >
+                                  <Edit3 className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteMember(m)}
+                                  title="Delete"
+                                  className="rounded-lg border border-zinc-800 bg-[#18181f] p-1.5 text-zinc-400 hover:border-rose-500/40 hover:text-rose-400 active:scale-95 transition-all"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t border-zinc-800 bg-[#171720] text-xs font-bold text-zinc-200 tabular-nums">
+                        <td colSpan={5} className="border-r border-zinc-800/80 px-3.5 py-3">
+                          Total Shown: {filteredMembers.length} Members (Active: {stats.active} · Expired: {stats.expired})
+                        </td>
+                        <td className="border-r border-zinc-800/80 px-3 py-3 text-right text-orange-400">
+                          {formatInr(filteredMembers.reduce((sum, m) => sum + (m.amountPaid || 0), 0))}
+                        </td>
+                        <td colSpan={7} className="px-3.5 py-3 text-[11px] font-normal text-zinc-400">
+                          Click Export Excel to download as spreadsheet (.csv)
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
               </div>
             )}
           </section>

@@ -161,6 +161,7 @@ export const addMemberFn = createServerFn({ method: "POST" })
       durationDays: z.number().int().min(1).max(1095),
       bonusDays: z.number().int().min(0).max(365).default(0),
       notes: z.string().max(400).default(""),
+      referredBy: z.string().max(120).default(""),
       sendWelcome: z.boolean().default(true),
     }),
   )
@@ -184,6 +185,7 @@ export const addMemberFn = createServerFn({ method: "POST" })
       durationDays: data.durationDays,
       bonusDays: data.bonusDays,
       notes: data.notes,
+      referredBy: data.referredBy.trim(),
     });
 
     const settings = await getSettings();
@@ -321,6 +323,7 @@ export const updateMemberFn = createServerFn({ method: "POST" })
       amountPaid: z.number().min(0).max(500000),
       expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       notes: z.string().max(400),
+      referredBy: z.string().max(120).optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -336,6 +339,7 @@ export const updateMemberFn = createServerFn({ method: "POST" })
       amountPaid: data.amountPaid,
       expiryDate: data.expiryDate,
       notes: data.notes,
+      referredBy: data.referredBy?.trim() ?? existing.referredBy ?? "",
       reminderSentForExpiry:
         existing.expiryDate !== data.expiryDate ? null : existing.reminderSentForExpiry,
     });

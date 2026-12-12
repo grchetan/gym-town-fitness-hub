@@ -195,6 +195,7 @@ async function ensurePgSchema(): Promise<postgres.Sql> {
       bonus_days INTEGER NOT NULL DEFAULT 0,
       expiry_date TEXT NOT NULL,
       notes TEXT NOT NULL DEFAULT '',
+      referred_by TEXT NOT NULL DEFAULT '',
       reminder_sent_for_expiry TEXT,
       reminder_sent_at TEXT,
       welcome_sent_at TEXT,
@@ -206,6 +207,7 @@ async function ensurePgSchema(): Promise<postgres.Sql> {
 
   await sql`ALTER TABLE gym_members ADD COLUMN IF NOT EXISTS reminder_sent_at TEXT;`;
   await sql`ALTER TABLE gym_members ADD COLUMN IF NOT EXISTS last_renewed_at TEXT;`;
+  await sql`ALTER TABLE gym_members ADD COLUMN IF NOT EXISTS referred_by TEXT NOT NULL DEFAULT '';`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS gym_settings (
@@ -342,6 +344,7 @@ function mapPgMember(row: Record<string, unknown>): GymMember {
     bonusDays: Number(row["bonus_days"] ?? 0),
     expiryDate: String(row["expiry_date"]),
     notes: String(row["notes"] ?? ""),
+    referredBy: String(row["referred_by"] ?? ""),
     reminderSentForExpiry: row["reminder_sent_for_expiry"] ? String(row["reminder_sent_for_expiry"]) : null,
     reminderSentAt: row["reminder_sent_at"] ? String(row["reminder_sent_at"]) : null,
     welcomeSentAt: row["welcome_sent_at"] ? String(row["welcome_sent_at"]) : null,
@@ -500,13 +503,13 @@ export async function createMember(
   await sql`
     INSERT INTO gym_members (
       id, name, phone, batch, plan_id, plan_name, amount_paid, payment_mode,
-      start_date, duration_months, duration_days, bonus_days, expiry_date, notes,
+      start_date, duration_months, duration_days, bonus_days, expiry_date, notes, referred_by,
       reminder_sent_for_expiry, reminder_sent_at, welcome_sent_at, last_renewed_at, created_at, updated_at
     ) VALUES (
       ${member.id}, ${member.name}, ${member.phone}, ${member.batch}, ${member.planId},
       ${member.planName}, ${member.amountPaid}, ${member.paymentMode}, ${member.startDate},
       ${member.durationMonths}, ${member.durationDays}, ${member.bonusDays}, ${member.expiryDate},
-      ${member.notes}, ${member.reminderSentForExpiry}, ${member.reminderSentAt ?? null},
+      ${member.notes}, ${member.referredBy ?? ""}, ${member.reminderSentForExpiry}, ${member.reminderSentAt ?? null},
       ${member.welcomeSentAt}, ${member.lastRenewedAt ?? null},
       ${member.createdAt}, ${member.updatedAt}
     );
@@ -551,6 +554,7 @@ export async function updateMember(id: string, patch: Partial<GymMember>): Promi
       bonus_days = ${updated.bonusDays},
       expiry_date = ${updated.expiryDate},
       notes = ${updated.notes},
+      referred_by = ${updated.referredBy ?? ""},
       reminder_sent_for_expiry = ${updated.reminderSentForExpiry},
       reminder_sent_at = ${updated.reminderSentAt ?? null},
       welcome_sent_at = ${updated.welcomeSentAt},

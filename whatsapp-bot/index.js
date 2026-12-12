@@ -330,18 +330,20 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (instant) {
-        let jid = formatJid(to);
-        try {
-          await sock.sendMessage(jid, { text: message });
-        } catch {
-          jid = await resolveRecipientJid(to);
-          await sock.sendMessage(jid, { text: message });
+        const jid = await resolveRecipientJid(to);
+        const sentMsg = await sock.sendMessage(jid, { text: message });
+        if (!sentMsg?.key?.id) {
+          throw new Error("WhatsApp did not acknowledge delivery yet.");
         }
-        console.log(`[Instant Sent] -> ${jid}`);
+        const toDigits = jid.split("@")[0]?.split(":")[0] || "";
+        const selfChat = Boolean(connectedPhone && toDigits === connectedPhone);
+        console.log(`[Instant Sent] -> ${jid} (id: ${sentMsg.key.id}, selfChat: ${selfChat})`);
         return sendJson(res, 200, {
           ok: true,
           sent: true,
           queued: false,
+          selfChat,
+          messageId: sentMsg.key.id,
           queueLength: messageQueue.length,
         });
       }

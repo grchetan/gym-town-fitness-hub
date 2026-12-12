@@ -29,6 +29,7 @@ export interface GymMember {
   bonusDays: number;
   expiryDate: string; // YYYY-MM-DD (IST)
   notes: string;
+  referredBy?: string;
   reminderSentForExpiry: string | null;
   reminderSentAt?: string | null;
   welcomeSentAt: string | null;

@@ -140,9 +140,9 @@ export async function sendWhatsAppViaBot(params: {
   instant?: boolean;
 }): Promise<MessageLog> {
   const phone = normalizeIndianPhone(params.to);
-  const dedupKey = `${phone}:${params.type}`;
+  const dedupKey = `${params.memberId ?? phone}:${params.type}`;
 
-  // Coalesce simultaneous clicks/calls for the same recipient + message type
+  // Coalesce simultaneous clicks/calls for the same member + message type
   const existingFlight = inFlightSends.get(dedupKey);
   if (existingFlight) {
     return existingFlight;
@@ -160,7 +160,7 @@ export async function sendWhatsAppViaBot(params: {
         const now = Date.now();
         const duplicate = recentLogs.find(
           (l) =>
-            l.phone === phone &&
+            (params.memberId ? l.memberId === params.memberId : l.phone === phone) &&
             l.type === params.type &&
             (l.status === "sent" || l.status === "queued") &&
             now - Date.parse(l.createdAt) < DEDUP_WINDOW_MS,
@@ -211,6 +211,7 @@ export async function sendWhatsAppViaBot(params: {
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         queued?: boolean;
+        selfChat?: boolean;
         error?: string;
       };
 
@@ -234,7 +235,9 @@ export async function sendWhatsAppViaBot(params: {
         type: params.type,
         status: data.queued ? "queued" : "sent",
         message: params.message,
-        error: null,
+        error: data.selfChat
+          ? "Sent to the same linked WhatsApp number (open 'Message Yourself' chat on WhatsApp to view)."
+          : null,
       });
       recentSentCache.set(dedupKey, { log, at: Date.now() });
       return log;
