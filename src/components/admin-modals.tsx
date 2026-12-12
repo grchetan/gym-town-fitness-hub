@@ -8,6 +8,8 @@ import {
   calculateExpiryDate,
   formatDisplayDate,
   formatInr,
+  formatLogStatus,
+  formatLogType,
   getIstDateString,
 } from "@/lib/gym-types";
 import {
@@ -91,7 +93,7 @@ export function RenewMemberModal({
         ? `${member.name} renewed!`
         : waStatus === "sent" || waStatus === "queued"
           ? `${member.name} renewed & WhatsApp receipt sent!`
-          : `${member.name} renewed (WA ${waStatus || "failed"}: ${res.log?.error || "check bot"})`;
+          : `${member.name} renewed (WhatsApp: ${waStatus ? formatLogStatus(waStatus) : "Not Sent"})`;
       onDone(msg);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Renew failed");
@@ -279,7 +281,7 @@ export function BonusDaysModal({
         ? `Added +${extraDays} bonus days to ${member.name}`
         : waStatus === "sent" || waStatus === "queued"
           ? `+${extraDays} bonus days added & WhatsApp sent!`
-          : `+${extraDays} bonus days added (WA ${waStatus || "offline"})`;
+          : `+${extraDays} bonus days added (WhatsApp: ${waStatus ? formatLogStatus(waStatus) : "Not Sent"})`;
       onDone(msg);
     } finally {
       setLoading(false);
@@ -614,7 +616,7 @@ export function MemberHistoryModal({
       onSent(
         res.log.status === "sent" || res.log.status === "queued"
           ? `${kind === "welcome" ? "Welcome" : "Reminder"} sent to ${member.name}!`
-          : `WhatsApp ${res.log.status}: ${res.log.error || "Check bot"}`,
+          : `WhatsApp ${formatLogStatus(res.log.status)}: ${res.log.error || "WhatsApp not linked"}`,
       );
     } finally {
       setSending(null);
@@ -686,8 +688,8 @@ export function MemberHistoryModal({
                 className="rounded-xl border border-zinc-800 bg-[#0c0c10] p-3.5 text-xs space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold uppercase tracking-wider text-[11px] text-zinc-200">
-                    {log.type.replace("_", " ")}
+                  <span className="font-bold text-[11px] text-zinc-200">
+                    {formatLogType(log.type)}
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
@@ -698,7 +700,7 @@ export function MemberHistoryModal({
                           : "bg-rose-500/15 text-rose-300"
                     }`}
                   >
-                    {log.status === "bot_offline" ? "Not Linked" : log.status}
+                    {formatLogStatus(log.status)}
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-300 whitespace-pre-line leading-relaxed bg-[#14141b] rounded-lg p-2.5 border border-zinc-800/60">

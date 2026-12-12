@@ -167,3 +167,33 @@ export function getMemberExpiryStatus(
   if (daysLeft <= 5) return { status: "expiring_soon", daysLeft };
   return { status: "active", daysLeft };
 }
+
+export function formatLogStatus(status: MessageLog["status"]): string {
+  switch (status) {
+    case "sent":
+      return "Sent";
+    case "queued":
+      return "Queued";
+    case "bot_offline":
+      return "Not Sent";
+    case "failed":
+      return "Failed";
+  }
+}
+
+export function formatLogType(type: MessageLog["type"]): string {
+  switch (type) {
+    case "welcome":
+      return "Welcome Receipt";
+    case "renewal":
+      return "Renewal Receipt";
+    case "expiry_reminder":
+      return "Expiry Reminder";
+    case "owner_alert":
+      return "Owner Alert";
+    case "bonus":
+      return "Bonus Update";
+    case "manual":
+      return "Message";
+  }
+}

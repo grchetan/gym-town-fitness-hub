@@ -36,6 +36,8 @@ import {
   addDaysToDateString,
   formatDisplayDate,
   formatInr,
+  formatLogStatus,
+  formatLogType,
   getMemberExpiryStatus,
 } from "@/lib/gym-types";
 import {
@@ -273,8 +275,8 @@ function AdminDashboardPage() {
     const res = await sendMemberWhatsAppFn({ data: { memberId: m.id, kind } });
     showToast(
       res.log.status === "sent" || res.log.status === "queued"
-        ? `WhatsApp ${kind} queued for ${m.name}`
-        : `WhatsApp ${res.log.status}: ${res.log.error || "Bot offline"}`,
+        ? `WhatsApp ${kind} sent to ${m.name}`
+        : `WhatsApp ${formatLogStatus(res.log.status)}: ${res.log.error || "WhatsApp not linked"}`,
     );
     await refreshDashboard();
   }
@@ -713,8 +715,18 @@ function AdminDashboardPage() {
 
                             {lastLog && (
                               <p className="text-[11px] text-zinc-400 truncate">
-                                Last WA: <span className="text-zinc-200 uppercase">{lastLog.type.replace("_", " ")}</span>{" "}
-                                ({lastLog.status}) · {new Date(lastLog.createdAt).toLocaleString("en-IN")}
+                                Last Message:{" "}
+                                <span className="text-zinc-200 font-medium">{formatLogType(lastLog.type)}</span> ·{" "}
+                                <span
+                                  className={
+                                    lastLog.status === "sent" || lastLog.status === "queued"
+                                      ? "text-emerald-400"
+                                      : "text-amber-300"
+                                  }
+                                >
+                                  {formatLogStatus(lastLog.status)}
+                                </span>{" "}
+                                · {new Date(lastLog.createdAt).toLocaleString("en-IN")}
                               </p>
                             )}
                           </div>
@@ -1242,7 +1254,7 @@ function AdminDashboardPage() {
                                 : "bg-rose-500/15 text-rose-300"
                           }`}
                         >
-                          {log.status === "bot_offline" ? "Not Linked" : log.status}
+                          {formatLogStatus(log.status)}
                         </span>
                       </div>
                       <p className="text-[11px] text-zinc-400 line-clamp-2 whitespace-pre-line">
@@ -1250,7 +1262,7 @@ function AdminDashboardPage() {
                       </p>
                       {log.error && <p className="text-[10px] text-amber-300">{log.error}</p>}
                       <p className="text-[10px] text-zinc-500">
-                        {log.type.replace("_", " ").toUpperCase()} ·{" "}
+                        {formatLogType(log.type)} ·{" "}
                         {new Date(log.createdAt).toLocaleString("en-IN")}
                       </p>
                     </div>
@@ -1283,7 +1295,7 @@ function AdminDashboardPage() {
                 showToast(
                   ok
                     ? `${member.name} added & Welcome WhatsApp sent!`
-                    : `${member.name} saved (WA: ${log?.status || "skipped"})`,
+                    : `${member.name} saved (WhatsApp: ${log ? formatLogStatus(log.status) : "Skipped"})`,
                 );
                 void refreshDashboard();
               }}
