@@ -49,7 +49,6 @@ export function buildWelcomeMessage(member: GymMember, gymName: string): string 
     `--------------------------------`,
     `Auto-Reminder: ${formatDisplayDate(reminderDate)} (1 day prior)`,
     `Address: Silicon City / Rajendra Nagar, Indore`,
-    `Map: https://share.google/OzeHhqWYzWdJUNdVE`,
     ``,
     `Welcome to ${gymName}. Train hard and stay consistent.`,
   ].join("\n");
