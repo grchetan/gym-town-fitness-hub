@@ -191,7 +191,7 @@ export const addMemberFn = createServerFn({ method: "POST" })
     const settings = await getSettings();
     let welcomeLog = null;
 
-    if (data.sendWelcome && settings.autoWelcomeEnabled) {
+    if (data.sendWelcome) {
       const text = buildWelcomeMessage(member, settings.gymName);
       welcomeLog = await sendWhatsAppViaBot({
         to: member.phone,

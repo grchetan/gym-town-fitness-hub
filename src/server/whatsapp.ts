@@ -39,7 +39,11 @@ export function buildWelcomeMessage(member: GymMember, gymName: string): string 
   const bonusLine = member.bonusDays > 0 ? `\nBonus Days: +${member.bonusDays} Extra Days` : "";
   const reminderDate = addDaysToDateString(member.expiryDate, -1);
   return [
-    `*${gymName.toUpperCase()}*`,
+    `*Welcome to ${gymName.toUpperCase()}!*`,
+    ``,
+    `Hi *${member.name}*,`,
+    `Your gym membership is now *ACTIVE*. Thank you for joining ${gymName}!`,
+    ``,
     `_Official Membership Receipt_`,
     `--------------------------------`,
     `Member: *${member.name}*`,
@@ -52,7 +56,7 @@ export function buildWelcomeMessage(member: GymMember, gymName: string): string 
     `Auto-Reminder: ${formatDisplayDate(reminderDate)} (1 day prior)`,
     `Address: Silicon City / Rajendra Nagar, Indore`,
     ``,
-    `Welcome to ${gymName}. Train hard and stay consistent.`,
+    `Train hard and stay consistent. See you on the gym floor!`,
   ].join("\n");
 }
 

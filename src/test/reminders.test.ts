@@ -56,7 +56,7 @@ vi.mock("../server/whatsapp", async (importOriginal) => {
 });
 
 import { runDailyExpiryReminders } from "@/server/reminders";
-import { buildMemberExpiryReminder } from "@/server/whatsapp";
+import { buildMemberExpiryReminder, buildWelcomeMessage } from "@/server/whatsapp";
 
 function makeMember(overrides: Partial<GymMember>): GymMember {
   return {
@@ -175,5 +175,12 @@ describe("Advance Expiry Reminder System", () => {
     expect(chetanMsg).toContain("expires *tomorrow*");
     expect(rohanMsg).toContain("expires *today*");
     expect(vikramMsg).toBeUndefined();
+  });
+
+  it("welcome message opens clearly with Welcome to GYM TOWN FITNESS HUB greeting", () => {
+    const member = makeMember({ name: "Chetan", planName: "Monthly" });
+    const msg = buildWelcomeMessage(member, "Gym Town Fitness Hub");
+    expect(msg.startsWith("*Welcome to GYM TOWN FITNESS HUB!*")).toBe(true);
+    expect(msg).toContain("Your gym membership is now *ACTIVE*");
   });
 });

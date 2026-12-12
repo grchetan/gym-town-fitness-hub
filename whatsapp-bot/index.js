@@ -73,15 +73,24 @@ function sleep(ms) {
 }
 
 async function resolveRecipientJid(to) {
-  let jid = formatJid(to);
+  let digits = String(to || "").replace(/\D/g, "");
+  if (digits.length === 10) digits = `91${digits}`;
+  if (digits.length === 11 && digits.startsWith("0")) digits = `91${digits.slice(1)}`;
+  let jid = `${digits}@s.whatsapp.net`;
   try {
-    const results = await sock.onWhatsApp(jid);
+    const results = await sock.onWhatsApp(digits);
     const first = Array.isArray(results) ? results[0] : results;
+    if (first && first.exists === false) {
+      throw new Error(`+${digits} is not registered on WhatsApp.`);
+    }
     if (first?.exists && first?.jid) {
       jid = first.jid;
     }
-  } catch {
-    // Fallback to formatted JID
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("not registered on WhatsApp")) {
+      throw err;
+    }
+    // Fallback to formatted JID if lookup timed out
   }
   return jid;
 }
@@ -331,7 +340,15 @@ const server = http.createServer(async (req, res) => {
 
       if (instant) {
         const jid = await resolveRecipientJid(to);
-        const sentMsg = await sock.sendMessage(jid, { text: message });
+        await sock.presenceSubscribe(jid).catch(() => {});
+        await sock.sendPresenceUpdate("composing", jid).catch(() => {});
+        await sleep(180);
+        let sentMsg = await sock.sendMessage(jid, { text: message });
+        if (!sentMsg?.key?.id) {
+          await sleep(400);
+          sentMsg = await sock.sendMessage(jid, { text: message });
+        }
+        await sock.sendPresenceUpdate("paused", jid).catch(() => {});
         if (!sentMsg?.key?.id) {
           throw new Error("WhatsApp did not acknowledge delivery yet.");
         }
