@@ -360,26 +360,10 @@ function AdminDashboardPage() {
               GT
             </Link>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-2xl leading-none text-white truncate">
-                  Gym Town <span className="text-orange-400">Admin</span>
-                </h1>
-                <span
-                  className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                    data?.storageMode === "postgres"
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                      : "border-zinc-700 bg-zinc-800/80 text-zinc-300"
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      data?.storageMode === "postgres" ? "bg-emerald-400" : "bg-zinc-400"
-                    }`}
-                  />
-                  {data?.storageMode === "postgres" ? "Cloud DB" : "Local Storage"}
-                </span>
-              </div>
-              <p className="text-[11px] text-zinc-400 truncate">Members, Pricing & Auto WhatsApp</p>
+              <h1 className="font-display text-2xl leading-none text-white truncate">
+                Gym Town <span className="text-orange-400">Admin</span>
+              </h1>
+              <p className="text-[11px] text-zinc-400 truncate">Member Management & Billing</p>
             </div>
           </div>
 
@@ -387,7 +371,7 @@ function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => void copyQuickAddLink()}
-              title="Copy /admin/add shortcut link"
+              title="Copy Quick-Add shortcut link"
               className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151c] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 transition-colors"
             >
               {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-orange-400" />}
@@ -397,11 +381,11 @@ function AdminDashboardPage() {
 
             <Link
               to="/admin/add"
-              title="Open Quick-Add Page"
+              title="Open Quick-Entry Page"
               className="hidden sm:flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151c] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 transition-colors"
             >
               <ExternalLink className="h-3.5 w-3.5 text-orange-400" />
-              <span>/admin/add</span>
+              <span>Quick Entry</span>
             </Link>
 
             <button
@@ -895,7 +879,7 @@ function AdminDashboardPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
-                      Baileys WebSocket Bot
+                      Automated Messaging
                     </p>
                     <h3 className="font-display text-2xl text-white">WhatsApp Connection</h3>
                   </div>
@@ -912,16 +896,15 @@ function AdminDashboardPage() {
                 {botStatus === null ? (
                   <div className="rounded-xl border border-zinc-800 bg-[#0c0c10] p-4 text-xs text-zinc-400 flex items-center gap-2">
                     <RefreshCw className="h-4 w-4 animate-spin text-orange-400" />
-                    <span>Checking WhatsApp bot connection...</span>
+                    <span>Checking WhatsApp connection...</span>
                   </div>
                 ) : !botStatus.configured ? (
-                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 space-y-2">
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 space-y-1.5">
                     <p className="font-bold flex items-center gap-1.5">
-                      <WifiOff className="h-4 w-4" /> Bot URL Not Configured
+                      <WifiOff className="h-4 w-4" /> WhatsApp Service Unavailable
                     </p>
                     <p>
-                      Run the included <code className="rounded bg-black/40 px-1">whatsapp-bot/</code> microservice and set{" "}
-                      <code className="rounded bg-black/40 px-1">WHATSAPP_BOT_URL</code> in <code className="rounded bg-black/40 px-1">.env</code>.
+                      Automated WhatsApp messaging is not active right now. Please contact support or try refreshing shortly.
                     </p>
                   </div>
                 ) : botStatus.connected ? (
@@ -930,8 +913,8 @@ function AdminDashboardPage() {
                       <span className="flex items-center gap-2 text-sm font-bold text-emerald-300">
                         <Wifi className="h-4 w-4" /> WhatsApp Connected!
                       </span>
-                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] text-emerald-300">
-                        Queue: {botStatus.queueLength}
+                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                        Active
                       </span>
                     </div>
                     {botStatus.phoneNumber && (
@@ -1186,7 +1169,7 @@ function AdminDashboardPage() {
               >
                 <h3 className="font-display text-2xl text-white">Change Owner Password</h3>
                 <p className="text-xs text-zinc-400">
-                  Update your `/admin` login password directly here — no Vercel `.env` change needed.
+                  Update your owner portal login password anytime.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input
@@ -1227,9 +1210,9 @@ function AdminDashboardPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
-                    Audit History
+                    Delivery Log
                   </p>
-                  <h3 className="font-display text-2xl text-white">WhatsApp Message Logs</h3>
+                  <h3 className="font-display text-2xl text-white">WhatsApp Message History</h3>
                 </div>
                 <span className="text-xs text-zinc-500">Latest {data?.logs.length ?? 0}</span>
               </div>
@@ -1259,7 +1242,7 @@ function AdminDashboardPage() {
                                 : "bg-rose-500/15 text-rose-300"
                           }`}
                         >
-                          {log.status}
+                          {log.status === "bot_offline" ? "Not Linked" : log.status}
                         </span>
                       </div>
                       <p className="text-[11px] text-zinc-400 line-clamp-2 whitespace-pre-line">

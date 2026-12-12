@@ -77,28 +77,28 @@ function QuickAddPage() {
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#09090b]/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded bg-primary font-display text-lg text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 font-display text-lg text-white shadow-lg shadow-orange-500/20">
               GT
             </div>
             <div>
               <p className="font-display text-xl leading-none text-white">Quick Add</p>
-              <p className="text-[11px] text-zinc-400">Gym Town Owner Shortcut</p>
+              <p className="text-[11px] text-zinc-400">Gym Town Member Entry</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <Link
               to="/admin"
-              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-primary hover:text-white"
+              className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151c] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-orange-500 hover:text-white"
             >
-              <LayoutDashboard className="h-3.5 w-3.5 text-primary" />
+              <LayoutDashboard className="h-3.5 w-3.5 text-orange-400" />
               <span>Dashboard</span>
             </Link>
             <button
               type="button"
               onClick={() => void handleLogout()}
               title="Lock / Logout this device"
-              className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 text-xs text-zinc-400 hover:border-rose-500/40 hover:text-rose-300"
+              className="flex items-center gap-1 rounded-xl border border-zinc-800 bg-[#15151c] px-2.5 py-2 text-xs text-zinc-400 hover:border-rose-500/40 hover:text-rose-300"
             >
               <LogOut className="h-3.5 w-3.5" />
             </button>

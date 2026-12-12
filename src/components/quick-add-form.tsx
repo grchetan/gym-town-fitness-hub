@@ -176,7 +176,7 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
                     : "border-amber-500/30 bg-amber-500/15 text-amber-300"
               }`}
             >
-              {!welcomeLog ? "WA Skipped" : waDelivered ? "WA Sent" : "WA Offline"}
+              {!welcomeLog ? "Skipped" : waDelivered ? "Sent" : "Not Sent"}
             </span>
           </div>
 
@@ -218,7 +218,7 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
               <span>
                 {welcomeLog.error.includes("aborted")
-                  ? "Bot server took too long to wake up. Link/wake bot in WhatsApp & Logs tab."
+                  ? "WhatsApp service is waking up or not linked yet. Please check the WhatsApp & Logs tab."
                   : welcomeLog.error}
               </span>
             </div>

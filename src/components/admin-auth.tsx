@@ -128,7 +128,7 @@ export function OwnerLoginCard({
 
           <div className="mt-5 flex items-center justify-center gap-2 text-[11px] text-zinc-500">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-            <span>HttpOnly Encrypted Cookie · Brute-Force Protected</span>
+            <span>Encrypted &amp; Protected Owner Access</span>
           </div>
         </div>
       </div>

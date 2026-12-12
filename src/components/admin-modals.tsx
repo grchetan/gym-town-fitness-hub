@@ -698,7 +698,7 @@ export function MemberHistoryModal({
                           : "bg-rose-500/15 text-rose-300"
                     }`}
                   >
-                    {log.status}
+                    {log.status === "bot_offline" ? "Not Linked" : log.status}
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-300 whitespace-pre-line leading-relaxed bg-[#14141b] rounded-lg p-2.5 border border-zinc-800/60">
