@@ -496,10 +496,26 @@ export const changeOwnerPasswordFn = createServerFn({ method: "POST" })
   });
 
 export const runReminderCheckNowFn = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ forceAllTomorrow: z.boolean().default(false) }))
+  .inputValidator(
+    z.object({
+      daysAhead: z.number().int().min(0).max(30).optional(),
+      mode: z.enum(["exact", "within"]).default("within"),
+      forceAllTomorrow: z.boolean().default(false),
+      force: z.boolean().optional(),
+      dryRun: z.boolean().default(false),
+      notifyOwner: z.boolean().default(true),
+    }),
+  )
   .handler(async ({ data }) => {
     await requireOwnerSession();
-    const summary = await runDailyExpiryReminders(data.forceAllTomorrow);
+    const summary = await runDailyExpiryReminders({
+      daysAhead: data.daysAhead,
+      mode: data.mode,
+      force: data.force ?? data.forceAllTomorrow,
+      dryRun: data.dryRun,
+      notifyOwner: data.notifyOwner,
+      ignoreAutoToggle: true,
+    });
     return summary;
   });
 

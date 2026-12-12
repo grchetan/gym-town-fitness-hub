@@ -3,8 +3,10 @@ import {
   type GymMember,
   type MessageLog,
   addDaysToDateString,
+  diffDaysIst,
   formatDisplayDate,
   formatInr,
+  getIstDateString,
   normalizeIndianPhone,
 } from "@/lib/gym-types";
 import { appendMessageLog, listMessageLogs } from "./db";
@@ -88,32 +90,64 @@ export function buildBonusMessage(member: GymMember, extraDays: number, gymName:
   ].join("\n");
 }
 
-export function buildMemberExpiryReminder(member: GymMember, gymName: string): string {
+export function buildMemberExpiryReminder(
+  member: GymMember,
+  gymName: string,
+  todayIst = getIstDateString(0),
+): string {
+  const daysLeft = diffDaysIst(todayIst, member.expiryDate);
+  const formattedExpiry = formatDisplayDate(member.expiryDate);
+
+  let statusSentence: string;
+  if (daysLeft === 1) {
+    statusSentence = `Your *${member.planName}* gym membership expires *tomorrow* (*${formattedExpiry}*).`;
+  } else if (daysLeft === 0) {
+    statusSentence = `Your *${member.planName}* gym membership expires *today* (*${formattedExpiry}*).`;
+  } else if (daysLeft > 1) {
+    statusSentence = `Your *${member.planName}* gym membership is expiring in *${daysLeft} days* (*${formattedExpiry}*).`;
+  } else {
+    const overdue = Math.abs(daysLeft);
+    statusSentence = `Your *${member.planName}* gym membership expired *${overdue} ${overdue === 1 ? "day" : "days"} ago* (*${formattedExpiry}*).`;
+  }
+
   return [
     `*${gymName.toUpperCase()}*`,
     `_Membership Expiry Reminder_`,
     `--------------------------------`,
     `Hi *${member.name}*,`,
-    `Your *${member.planName}* gym membership expires tomorrow (*${formatDisplayDate(member.expiryDate)}*).`,
+    statusSentence,
     ``,
-    `Please renew at the front desk or reply to this message to continue uninterrupted workouts.`,
+    `Plan: *${member.planName}* (${formatInr(member.amountPaid)})`,
+    `Expiry Date: *${formattedExpiry}*`,
+    ``,
+    `Please renew on time at the front desk or reply to this message to continue uninterrupted workouts.`,
     `--------------------------------`,
     `Team ${gymName} · Silicon City / Rajendra Nagar, Indore`,
   ].join("\n");
 }
 
 export function buildOwnerExpirySummary(
-  expiringTomorrow: GymMember[],
+  dueMembers: GymMember[],
   expiredToday: GymMember[],
   gymName: string,
+  todayIst = getIstDateString(0),
 ): string {
-  const lines: string[] = [`*${gymName.toUpperCase()} — DAILY EXPIRY ALERT*`, `--------------------------------`, ``];
+  const lines: string[] = [`*${gymName.toUpperCase()} — EXPIRY REMINDER REPORT*`, `--------------------------------`, ``];
 
-  if (expiringTomorrow.length > 0) {
-    lines.push(`*Expiring Tomorrow (${expiringTomorrow.length}):*`);
-    for (const m of expiringTomorrow) {
+  if (dueMembers.length > 0) {
+    lines.push(`*Members Reminded (${dueMembers.length}):*`);
+    for (const m of dueMembers) {
+      const daysLeft = diffDaysIst(todayIst, m.expiryDate);
+      const timing =
+        daysLeft === 0
+          ? "Today"
+          : daysLeft === 1
+            ? "Tomorrow"
+            : daysLeft > 1
+              ? `in ${daysLeft}d`
+              : `${Math.abs(daysLeft)}d overdue`;
       lines.push(
-        `- *${m.name}* (+${m.phone}) | ${m.planName} (${formatInr(m.amountPaid)}) | Ends: ${formatDisplayDate(m.expiryDate)}`,
+        `- *${m.name}* (+${m.phone}) | ${m.planName} (${formatInr(m.amountPaid)}) | Ends: ${formatDisplayDate(m.expiryDate)} (${timing})`,
       );
     }
     lines.push(``);
@@ -127,7 +161,7 @@ export function buildOwnerExpirySummary(
     lines.push(``);
   }
 
-  lines.push(`Automatic reminder messages have been queued to all due members.`);
+  lines.push(`All matching members have been processed from the database.`);
   return lines.join("\n");
 }
 

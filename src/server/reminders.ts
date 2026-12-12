@@ -1,4 +1,4 @@
-import { getIstDateString } from "@/lib/gym-types";
+import { addDaysToDateString, diffDaysIst, getIstDateString } from "@/lib/gym-types";
 import { getSettings, listMembers, updateMember } from "./db";
 import {
   buildMemberExpiryReminder,
@@ -6,42 +6,109 @@ import {
   sendWhatsAppViaBot,
 } from "./whatsapp";
 
+export interface ReminderRunDetail {
+  memberId: string;
+  name: string;
+  phone: string;
+  planName: string;
+  expiryDate: string;
+  daysLeft: number;
+  alreadyReminded: boolean;
+  status: string;
+}
+
 export interface ReminderRunSummary {
   checkedAt: string;
   todayIst: string;
   targetExpiryDate: string;
+  mode: "exact" | "within";
+  daysAhead: number;
+  dryRun: boolean;
   expiringCount: number;
+  alreadyRemindedSkipped: number;
   memberRemindersSent: number;
   memberRemindersFailed: number;
   ownerAlertSent: boolean;
-  details: Array<{ memberId: string; name: string; phone: string; status: string }>;
+  details: ReminderRunDetail[];
+}
+
+export interface ReminderRunOptions {
+  daysAhead?: number | undefined;
+  mode?: "exact" | "within" | undefined;
+  force?: boolean | undefined;
+  notifyOwner?: boolean | undefined;
+  todayIstOverride?: string | undefined;
+  dryRun?: boolean | undefined;
+  ignoreAutoToggle?: boolean | undefined;
 }
 
 let lastAutoCheckAt = 0;
 let localSchedulerStarted = false;
 
-export async function runDailyExpiryReminders(forceAllTomorrow = false): Promise<ReminderRunSummary> {
+export async function runDailyExpiryReminders(
+  input: boolean | ReminderRunOptions = false,
+): Promise<ReminderRunSummary> {
+  const opts: ReminderRunOptions = typeof input === "boolean" ? { force: input } : input;
   const settings = await getSettings();
   const members = await listMembers();
-  const todayIst = getIstDateString(0);
-  const daysBefore = Math.max(1, settings.reminderDaysBefore || 1);
-  const targetExpiryDate = getIstDateString(daysBefore);
+  const todayIst = opts.todayIstOverride || getIstDateString(0);
+  const daysAhead = Math.max(0, Math.min(30, opts.daysAhead ?? (settings.reminderDaysBefore || 1)));
+  const mode: "exact" | "within" = opts.mode ?? "exact";
+  const force = Boolean(opts.force);
+  const dryRun = Boolean(opts.dryRun);
+  const notifyOwner = opts.notifyOwner ?? true;
+  const targetExpiryDate = addDaysToDateString(todayIst, daysAhead);
 
-  const dueMembers = members.filter((m) => {
-    if (m.expiryDate !== targetExpiryDate) return false;
-    if (!forceAllTomorrow && m.reminderSentForExpiry === m.expiryDate) return false;
-    return true;
+  const windowMatches = members.filter((m) => {
+    const daysLeft = diffDaysIst(todayIst, m.expiryDate);
+    if (mode === "exact") {
+      return m.expiryDate === targetExpiryDate;
+    }
+    return daysLeft >= 0 && daysLeft <= daysAhead;
   });
 
+  const dueMembers = windowMatches.filter((m) => force || m.reminderSentForExpiry !== m.expiryDate);
+  const alreadyRemindedSkipped = windowMatches.length - dueMembers.length;
   const expiringToday = members.filter((m) => m.expiryDate === todayIst);
+
+  const details: ReminderRunDetail[] = windowMatches.map((m) => {
+    const alreadyReminded = m.reminderSentForExpiry === m.expiryDate;
+    return {
+      memberId: m.id,
+      name: m.name,
+      phone: m.phone,
+      planName: m.planName,
+      expiryDate: m.expiryDate,
+      daysLeft: diffDaysIst(todayIst, m.expiryDate),
+      alreadyReminded,
+      status: alreadyReminded && !force ? "already_reminded" : "due",
+    };
+  });
+
+  if (dryRun) {
+    return {
+      checkedAt: new Date().toISOString(),
+      todayIst,
+      targetExpiryDate,
+      mode,
+      daysAhead,
+      dryRun: true,
+      expiringCount: dueMembers.length,
+      alreadyRemindedSkipped,
+      memberRemindersSent: 0,
+      memberRemindersFailed: 0,
+      ownerAlertSent: false,
+      details,
+    };
+  }
 
   let sentCount = 0;
   let failedCount = 0;
-  const details: ReminderRunSummary["details"] = [];
+  const shouldSend = opts.ignoreAutoToggle || settings.autoReminderEnabled;
 
-  if (settings.autoReminderEnabled) {
+  if (shouldSend) {
     for (const member of dueMembers) {
-      const text = buildMemberExpiryReminder(member, settings.gymName);
+      const text = buildMemberExpiryReminder(member, settings.gymName, todayIst);
       const log = await sendWhatsAppViaBot({
         to: member.phone,
         message: text,
@@ -60,22 +127,14 @@ export async function runDailyExpiryReminders(forceAllTomorrow = false): Promise
         failedCount++;
       }
 
-      details.push({
-        memberId: member.id,
-        name: member.name,
-        phone: member.phone,
-        status: log.status,
-      });
+      const row = details.find((d) => d.memberId === member.id);
+      if (row) row.status = log.status;
     }
   }
 
   let ownerAlertSent = false;
-  if (
-    settings.autoReminderEnabled &&
-    settings.ownerWhatsapp &&
-    dueMembers.length > 0
-  ) {
-    const summaryText = buildOwnerExpirySummary(dueMembers, expiringToday, settings.gymName);
+  if (shouldSend && notifyOwner && settings.ownerWhatsapp && dueMembers.length > 0) {
+    const summaryText = buildOwnerExpirySummary(dueMembers, expiringToday, settings.gymName, todayIst);
     const ownerLog = await sendWhatsAppViaBot({
       to: settings.ownerWhatsapp,
       message: summaryText,
@@ -90,7 +149,11 @@ export async function runDailyExpiryReminders(forceAllTomorrow = false): Promise
     checkedAt: new Date().toISOString(),
     todayIst,
     targetExpiryDate,
+    mode,
+    daysAhead,
+    dryRun: false,
     expiringCount: dueMembers.length,
+    alreadyRemindedSkipped,
     memberRemindersSent: sentCount,
     memberRemindersFailed: failedCount,
     ownerAlertSent,

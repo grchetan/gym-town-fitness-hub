@@ -111,6 +111,8 @@ function AdminDashboardPage() {
   const [botStatus, setBotStatus] = useState<BotStatusResult | null>(null);
   const [botLoading, setBotLoading] = useState(false);
   const [reminderRunning, setReminderRunning] = useState(false);
+  const [manualRemindDays, setManualRemindDays] = useState("5");
+  const [manualRemindForce, setManualRemindForce] = useState(false);
   const [lastReminderRun, setLastReminderRun] = useState<ReminderRunSummary | null>(null);
 
   const [ownerWa, setOwnerWa] = useState("");
@@ -438,15 +440,37 @@ function AdminDashboardPage() {
     }
   }
 
-  async function handleRunReminders(forceAllTomorrow = false) {
+  async function handleRunReminders(options: {
+    daysAhead?: number;
+    mode?: "exact" | "within";
+    force?: boolean;
+    dryRun?: boolean;
+  }) {
+    if (reminderRunning) return;
     setReminderRunning(true);
     try {
-      const summary = await runReminderCheckNowFn({ data: { forceAllTomorrow } });
+      const summary = await runReminderCheckNowFn({
+        data: {
+          daysAhead: options.daysAhead,
+          mode: options.mode ?? "within",
+          force: options.force ?? false,
+          dryRun: options.dryRun ?? false,
+          notifyOwner: true,
+        },
+      });
       setLastReminderRun(summary);
-      showToast(
-        `Checked! Expiring: ${summary.expiringCount}, Sent: ${summary.memberRemindersSent}`,
-      );
-      await refreshDashboard();
+      if (summary.dryRun) {
+        showToast(
+          summary.expiringCount > 0
+            ? `Found ${summary.expiringCount} member(s) due within ${summary.daysAhead}d!`
+            : `No pending reminders found within ${summary.daysAhead}d.`,
+        );
+      } else {
+        showToast(
+          `Checked DB! Due: ${summary.expiringCount}, Sent: ${summary.memberRemindersSent}`,
+        );
+        await refreshDashboard();
+      }
     } finally {
       setReminderRunning(false);
     }
@@ -1495,7 +1519,7 @@ function AdminDashboardPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-zinc-400">Remind Days Before</label>
+                    <label className="mb-1 block text-xs text-zinc-400">Auto-Remind Days Before</label>
                     <input
                       type="number"
                       min={1}
@@ -1524,15 +1548,15 @@ function AdminDashboardPage() {
                       onChange={(e) => setAutoReminder(e.target.checked)}
                       className="accent-[#ff5500]"
                     />
-                    Auto-send Expiry Reminders 1 day before end (Daily 9:00 AM IST Cron)
+                    Auto-send Daily Expiry Reminder (1 day prior at 9:00 AM IST)
                   </label>
                 </div>
 
-                <div className="flex flex-wrap gap-2 pt-2">
+                <div className="flex flex-wrap gap-2 pt-1">
                   <button
                     type="submit"
                     disabled={savingSettings}
-                    className="rounded-xl bg-orange-500 hover:bg-orange-600 px-6 py-2.5 font-display text-lg uppercase text-white transition-colors"
+                    className="rounded-xl bg-orange-500 hover:bg-orange-600 px-6 py-2.5 font-display text-lg uppercase text-white transition-all active:scale-95"
                   >
                     {savingSettings ? "Saving..." : "Save Settings"}
                   </button>
@@ -1540,24 +1564,170 @@ function AdminDashboardPage() {
                   <button
                     type="button"
                     disabled={reminderRunning}
-                    onClick={() => void handleRunReminders(false)}
-                    className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-zinc-200 hover:border-primary"
+                    onClick={() =>
+                      void handleRunReminders({
+                        daysAhead: Math.max(1, Number(reminderDays) || 1),
+                        mode: "exact",
+                        force: false,
+                        dryRun: false,
+                      })
+                    }
+                    className="flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-[#18181f] px-4 py-2.5 text-xs font-bold text-zinc-200 hover:border-orange-500 active:scale-95 transition-all disabled:opacity-60"
                   >
-                    <Send className={`h-3.5 w-3.5 text-primary ${reminderRunning ? "animate-pulse" : ""}`} />
-                    <span>{reminderRunning ? "Running..." : "Run Daily Reminder Check Now"}</span>
+                    <Send className={`h-3.5 w-3.5 text-orange-400 ${reminderRunning ? "animate-pulse" : ""}`} />
+                    <span>{reminderRunning ? "Checking..." : "Test Auto 1-Day Reminder"}</span>
                   </button>
                 </div>
 
-                {lastReminderRun && (
-                  <div className="rounded-xl border border-white/10 bg-black/30 p-3 text-xs text-zinc-300 space-y-1">
-                    <p>
-                      Target Expiry Date: <strong>{formatDisplayDate(lastReminderRun.targetExpiryDate)}</strong>
+                {/* Advance Manual Multi-Day Reminder Engine */}
+                <div className="mt-2 rounded-xl border border-zinc-800 bg-[#0c0c10] p-4 space-y-3">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
+                      Advance Manual Reminder
                     </p>
-                    <p>
-                      Members Due: <strong>{lastReminderRun.expiringCount}</strong> · Sent:{" "}
-                      <strong className="text-emerald-400">{lastReminderRun.memberRemindersSent}</strong> · Owner Alert:{" "}
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      Checks database expiry dates & sends tailored WhatsApp reminders (e.g. 5 days left / tomorrow / today).
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[1, 3, 5, 7].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setManualRemindDays(String(d))}
+                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-all active:scale-95 ${
+                          Number(manualRemindDays) === d
+                            ? "border-orange-500 bg-orange-500/20 text-orange-300"
+                            : "border-zinc-800 bg-[#16161d] text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        {d === 1 ? "Tomorrow (1d)" : `Within ${d} Days`}
+                      </button>
+                    ))}
+                    <div className="flex items-center gap-1.5 ml-auto">
+                      <span className="text-[11px] text-zinc-500">Custom:</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={30}
+                        value={manualRemindDays}
+                        onChange={(e) => setManualRemindDays(e.target.value)}
+                        className="w-16 rounded-lg border border-zinc-800 bg-[#18181f] px-2.5 py-1 text-xs text-white outline-none focus:border-orange-500"
+                      />
+                      <span className="text-[11px] text-zinc-500">days</span>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={manualRemindForce}
+                      onChange={(e) => setManualRemindForce(e.target.checked)}
+                      className="accent-[#ff5500]"
+                    />
+                    Re-send even if already reminded earlier for this expiry date
+                  </label>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={reminderRunning}
+                      onClick={() =>
+                        void handleRunReminders({
+                          daysAhead: Math.max(0, Math.min(30, Number(manualRemindDays) || 0)),
+                          mode: "within",
+                          force: manualRemindForce,
+                          dryRun: true,
+                        })
+                      }
+                      className="flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-[#18181f] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-orange-500 active:scale-95 transition-all disabled:opacity-60"
+                    >
+                      <Search className="h-3.5 w-3.5 text-orange-400" />
+                      <span>Preview Due Members</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={reminderRunning}
+                      onClick={() =>
+                        void handleRunReminders({
+                          daysAhead: Math.max(0, Math.min(30, Number(manualRemindDays) || 0)),
+                          mode: "within",
+                          force: manualRemindForce,
+                          dryRun: false,
+                        })
+                      }
+                      className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white active:scale-95 transition-all disabled:opacity-60"
+                    >
+                      {reminderRunning ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Send className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {reminderRunning
+                          ? "Sending..."
+                          : `Send Reminders (≤${Math.max(0, Math.min(30, Number(manualRemindDays) || 0))}d)`}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {lastReminderRun && (
+                  <div className="rounded-xl border border-zinc-800 bg-[#0c0c10] p-3.5 text-xs text-zinc-300 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-white">
+                        {lastReminderRun.dryRun ? "Database Preview" : "Reminder Run Result"} (
+                        {lastReminderRun.mode === "exact"
+                          ? `Exact ${lastReminderRun.daysAhead}d`
+                          : `Within ≤${lastReminderRun.daysAhead}d`}
+                        )
+                      </span>
+                      <span className="text-[11px] text-zinc-400">
+                        Target till: <strong>{formatDisplayDate(lastReminderRun.targetExpiryDate)}</strong>
+                      </span>
+                    </div>
+                    <p className="text-[11px]">
+                      Due: <strong>{lastReminderRun.expiringCount}</strong> · Sent:{" "}
+                      <strong className="text-emerald-400">{lastReminderRun.memberRemindersSent}</strong> · Skipped:{" "}
+                      <strong className="text-zinc-400">{lastReminderRun.alreadyRemindedSkipped}</strong> · Owner Alert:{" "}
                       <strong>{lastReminderRun.ownerAlertSent ? "Yes" : "No"}</strong>
                     </p>
+                    {lastReminderRun.details.length > 0 && (
+                      <div className="max-h-40 overflow-y-auto space-y-1.5 pt-1 border-t border-zinc-800/80">
+                        {lastReminderRun.details.map((d) => (
+                          <div
+                            key={d.memberId}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-[#14141c] px-2.5 py-1.5 text-[11px]"
+                          >
+                            <div className="min-w-0 truncate">
+                              <strong className="text-white">{d.name}</strong>{" "}
+                              <span className="text-zinc-400">
+                                ({d.planName} · {d.daysLeft === 0 ? "Today" : d.daysLeft === 1 ? "Tomorrow" : `${d.daysLeft}d left`})
+                              </span>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                d.status === "sent" || d.status === "queued"
+                                  ? "bg-emerald-500/15 text-emerald-300"
+                                  : d.status === "due"
+                                    ? "bg-amber-500/15 text-amber-300"
+                                    : d.status === "already_reminded"
+                                      ? "bg-zinc-800 text-zinc-400"
+                                      : "bg-rose-500/15 text-rose-300"
+                              }`}
+                            >
+                              {d.status === "due"
+                                ? "Ready"
+                                : d.status === "already_reminded"
+                                  ? "Already Sent"
+                                  : d.status}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
