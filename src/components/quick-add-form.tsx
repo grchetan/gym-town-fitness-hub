@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   Calendar,
@@ -8,6 +8,7 @@ import {
   AlertCircle,
   SlidersHorizontal,
   Receipt,
+  Loader2,
 } from "lucide-react";
 import {
   type GymMember,
@@ -49,6 +50,7 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
   const [sendWelcome, setSendWelcome] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<{
     member: GymMember;
@@ -90,6 +92,8 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
     setError("");
     setSubmitting(true);
     try {
@@ -123,6 +127,7 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add member");
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   }
@@ -552,9 +557,10 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
       <button
         type="submit"
         disabled={submitting}
-        className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-[0.99] py-3.5 px-6 font-display text-xl tracking-wider uppercase text-white shadow-lg shadow-orange-500/20 transition-all disabled:opacity-60"
+        className="w-full flex items-center justify-center gap-2 rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-95 py-3.5 px-6 font-display text-xl tracking-wider uppercase text-white shadow-lg shadow-orange-500/20 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        {submitting ? "Saving & Sending WhatsApp..." : "Save Member & Send Welcome"}
+        {submitting && <Loader2 className="h-5 w-5 animate-spin" />}
+        <span>{submitting ? "Saving & Sending WhatsApp..." : "Save Member & Send Welcome"}</span>
       </button>
     </form>
   );

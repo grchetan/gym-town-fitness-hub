@@ -1,5 +1,18 @@
-import { useState } from "react";
-import { X, Gift, RefreshCw, Edit3, Plus, MessageCircle, CheckCircle2, AlertCircle, Clock } from "lucide-react";
+import { useRef, useState } from "react";
+import {
+  X,
+  Gift,
+  RefreshCw,
+  Edit3,
+  Plus,
+  MessageCircle,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  Loader2,
+  Trash2,
+  Check,
+} from "lucide-react";
 import {
   type GymMember,
   type GymPlan,
@@ -14,6 +27,7 @@ import {
 } from "@/lib/gym-types";
 import {
   addBonusDaysFn,
+  clearMessageLogsFn,
   renewMemberFn,
   sendMemberWhatsAppFn,
   updateMemberFn,
@@ -46,6 +60,7 @@ export function RenewMemberModal({
   const [startFrom, setStartFrom] = useState<"expiry" | "today">("expiry");
   const [sendWhatsapp, setSendWhatsapp] = useState(true);
   const [loading, setLoading] = useState(false);
+  const submitLockRef = useRef(false);
   const [error, setError] = useState("");
 
   const plan = activePlans.find((p) => p.id === planId);
@@ -69,6 +84,8 @@ export function RenewMemberModal({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
     setLoading(true);
     setError("");
     try {
@@ -98,6 +115,7 @@ export function RenewMemberModal({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Renew failed");
     } finally {
+      submitLockRef.current = false;
       setLoading(false);
     }
   }
@@ -247,7 +265,7 @@ export function RenewMemberModal({
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 py-3.5 font-display text-xl uppercase tracking-wider text-white flex items-center justify-center gap-2 transition-colors"
+          className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-95 py-3.5 font-display text-xl uppercase tracking-wider text-white flex items-center justify-center gap-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           <span>{loading ? "Renewing..." : "Confirm Renewal"}</span>
@@ -269,8 +287,11 @@ export function BonusDaysModal({
   const [days, setDays] = useState("5");
   const [notifyWhatsapp, setNotifyWhatsapp] = useState(true);
   const [loading, setLoading] = useState(false);
+  const applyLockRef = useRef(false);
 
   async function apply(extraDays: number) {
+    if (extraDays <= 0 || applyLockRef.current) return;
+    applyLockRef.current = true;
     setLoading(true);
     try {
       const res = await addBonusDaysFn({
@@ -284,6 +305,7 @@ export function BonusDaysModal({
           : `+${extraDays} bonus days added (WhatsApp: ${waStatus ? formatLogStatus(waStatus) : "Not Sent"})`;
       onDone(msg);
     } finally {
+      applyLockRef.current = false;
       setLoading(false);
     }
   }
@@ -313,7 +335,7 @@ export function BonusDaysModal({
               type="button"
               disabled={loading}
               onClick={() => void apply(d)}
-              className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 py-3 font-display text-xl text-emerald-300 hover:bg-emerald-500/20"
+              className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 py-3 font-display text-xl text-emerald-300 hover:bg-emerald-500/20 active:scale-95 transition-all disabled:opacity-60"
             >
               +{d}d
             </button>
@@ -333,9 +355,10 @@ export function BonusDaysModal({
             type="button"
             disabled={loading}
             onClick={() => void apply(Math.max(1, Number(days) || 1))}
-            className="shrink-0 rounded-xl bg-orange-500 hover:bg-orange-600 px-5 py-2.5 text-xs font-bold uppercase text-white"
+            className="shrink-0 flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-95 px-5 py-2.5 text-xs font-bold uppercase text-white transition-all disabled:opacity-60"
           >
-            Add Days
+            {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            <span>{loading ? "Adding..." : "Add Days"}</span>
           </button>
         </div>
 
@@ -600,26 +623,54 @@ export function MemberHistoryModal({
   logs,
   onClose,
   onSent,
+  onCleared,
 }: {
   member: GymMember;
   logs: MessageLog[];
   onClose: () => void;
   onSent: (msg: string) => void;
+  onCleared?: (msg: string) => void;
 }) {
   const [sending, setSending] = useState<"welcome" | "reminder" | null>(null);
+  const [sentKind, setSentKind] = useState<"welcome" | "reminder" | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const sendLockRef = useRef(false);
+  const clearLockRef = useRef(false);
   const scheduledReminderDate = addDaysToDateString(member.expiryDate, -1);
 
   async function trigger(kind: "welcome" | "reminder") {
+    if (sendLockRef.current) return;
+    sendLockRef.current = true;
     setSending(kind);
     try {
       const res = await sendMemberWhatsAppFn({ data: { memberId: member.id, kind } });
+      const ok = res.log.status === "sent" || res.log.status === "queued";
+      if (ok) {
+        setSentKind(kind);
+        setTimeout(() => setSentKind((prev) => (prev === kind ? null : prev)), 2200);
+      }
       onSent(
-        res.log.status === "sent" || res.log.status === "queued"
+        ok
           ? `${kind === "welcome" ? "Welcome" : "Reminder"} sent to ${member.name}!`
           : `WhatsApp ${formatLogStatus(res.log.status)}: ${res.log.error || "WhatsApp not linked"}`,
       );
     } finally {
+      sendLockRef.current = false;
       setSending(null);
+    }
+  }
+
+  async function handleClearMemberLogs() {
+    if (clearLockRef.current || logs.length === 0) return;
+    if (!confirm(`Clear WhatsApp message history for ${member.name}?`)) return;
+    clearLockRef.current = true;
+    setClearing(true);
+    try {
+      await clearMessageLogsFn({ data: { memberId: member.id } });
+      onCleared?.(`Cleared WhatsApp history for ${member.name}`);
+    } finally {
+      clearLockRef.current = false;
+      setClearing(false);
     }
   }
 
@@ -634,13 +685,30 @@ export function MemberHistoryModal({
             <h3 className="font-display text-2xl text-white">{member.name}</h3>
             <p className="text-xs text-zinc-400">+{member.phone} · {member.planName}</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-zinc-800 bg-[#18181f] p-2 text-zinc-400 hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {logs.length > 0 && (
+              <button
+                type="button"
+                disabled={clearing}
+                onClick={() => void handleClearMemberLogs()}
+                className="flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 active:scale-95 transition-all disabled:opacity-60"
+              >
+                {clearing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                <span>{clearing ? "Clearing..." : "Clear"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-zinc-800 bg-[#18181f] p-2 text-zinc-400 hover:text-white active:scale-95 transition-all"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Status Summary Pills */}
@@ -725,19 +793,51 @@ export function MemberHistoryModal({
             type="button"
             disabled={sending !== null}
             onClick={() => void trigger("welcome")}
-            className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-[#18181f] py-2.5 text-xs font-bold text-zinc-100 hover:border-orange-500"
+            className={`flex-1 flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed ${
+              sentKind === "welcome"
+                ? "animate-click-pop border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+                : "border-zinc-700 bg-[#18181f] text-zinc-100 hover:border-orange-500"
+            }`}
           >
-            <MessageCircle className="h-3.5 w-3.5 text-orange-400" />
-            <span>{sending === "welcome" ? "Sending..." : "Send Welcome Now"}</span>
+            {sending === "welcome" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-400" />
+            ) : sentKind === "welcome" ? (
+              <Check className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <MessageCircle className="h-3.5 w-3.5 text-orange-400" />
+            )}
+            <span>
+              {sending === "welcome"
+                ? "Sending..."
+                : sentKind === "welcome"
+                  ? "Sent!"
+                  : "Send Welcome Now"}
+            </span>
           </button>
           <button
             type="button"
             disabled={sending !== null}
             onClick={() => void trigger("reminder")}
-            className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 py-2.5 text-xs font-bold text-white"
+            className={`flex-1 flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold text-white transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed ${
+              sentKind === "reminder"
+                ? "animate-click-pop bg-emerald-600"
+                : "bg-orange-500 hover:bg-orange-600"
+            }`}
           >
-            <MessageCircle className="h-3.5 w-3.5" />
-            <span>{sending === "reminder" ? "Sending..." : "Send Reminder Now"}</span>
+            {sending === "reminder" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : sentKind === "reminder" ? (
+              <Check className="h-3.5 w-3.5" />
+            ) : (
+              <MessageCircle className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {sending === "reminder"
+                ? "Sending..."
+                : sentKind === "reminder"
+                  ? "Sent!"
+                  : "Send Reminder Now"}
+            </span>
           </button>
         </div>
       </div>

@@ -676,6 +676,21 @@ export async function listMessageLogs(limit = 200): Promise<MessageLog[]> {
   return rows.map((r) => mapPgLog(r));
 }
 
+export async function clearMessageLogs(memberId?: string): Promise<void> {
+  if (!isPostgresConfigured()) {
+    const db = readLocalDb();
+    db.logs = memberId ? db.logs.filter((l) => l.memberId !== memberId) : [];
+    writeLocalDb(db);
+    return;
+  }
+  const sql = await ensurePgSchema();
+  if (memberId) {
+    await sql`DELETE FROM message_logs WHERE member_id = ${memberId}`;
+  } else {
+    await sql`DELETE FROM message_logs`;
+  }
+}
+
 export async function getTodayAndTomorrowIst(): Promise<{ todayIst: string; tomorrowIst: string }> {
   return {
     todayIst: getIstDateString(0),

@@ -7,7 +7,11 @@ import {
   formatInr,
   normalizeIndianPhone,
 } from "@/lib/gym-types";
-import { appendMessageLog } from "./db";
+import { appendMessageLog, listMessageLogs } from "./db";
+
+const DEDUP_WINDOW_MS = 15_000;
+const inFlightSends = new Map<string, Promise<MessageLog>>();
+const recentSentCache = new Map<string, { log: MessageLog; at: number }>();
 
 export interface BotStatusResult {
   configured: boolean;
@@ -137,78 +141,122 @@ export async function sendWhatsAppViaBot(params: {
   instant?: boolean;
 }): Promise<MessageLog> {
   const phone = normalizeIndianPhone(params.to);
-  const { url, secret, configured } = getBotConfig();
+  const dedupKey = `${phone}:${params.type}`;
 
-  if (!configured) {
-    return appendMessageLog({
-      memberId: params.memberId,
-      memberName: params.memberName,
-      phone,
-      type: params.type,
-      status: "bot_offline",
-      message: params.message,
-      error: "WHATSAPP_BOT_URL is not configured in environment variables.",
-    });
+  // Coalesce simultaneous clicks/calls for the same recipient + message type
+  const existingFlight = inFlightSends.get(dedupKey);
+  if (existingFlight) {
+    return existingFlight;
   }
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30000);
+  const cached = recentSentCache.get(dedupKey);
+  if (cached && Date.now() - cached.at < DEDUP_WINDOW_MS) {
+    return cached.log;
+  }
 
-    const res = await fetch(`${url}/send`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(secret ? { "x-bot-secret": secret } : {}),
-      },
-      body: JSON.stringify({
-        to: phone,
-        message: params.message,
-        instant: Boolean(params.instant),
-      }),
-      signal: controller.signal,
-    });
+  const run = (async (): Promise<MessageLog> => {
+    if (params.type !== "owner_alert") {
+      try {
+        const recentLogs = await listMessageLogs(25);
+        const now = Date.now();
+        const duplicate = recentLogs.find(
+          (l) =>
+            l.phone === phone &&
+            l.type === params.type &&
+            (l.status === "sent" || l.status === "queued") &&
+            now - Date.parse(l.createdAt) < DEDUP_WINDOW_MS,
+        );
+        if (duplicate) {
+          recentSentCache.set(dedupKey, { log: duplicate, at: now });
+          return duplicate;
+        }
+      } catch {
+        // Proceed if recent-log lookup fails
+      }
+    }
 
-    clearTimeout(timer);
+    const { url, secret, configured } = getBotConfig();
 
-    const data = (await res.json().catch(() => ({}))) as {
-      ok?: boolean;
-      queued?: boolean;
-      error?: string;
-    };
-
-    if (!res.ok || data.ok === false) {
-      const errMsg = data.error || `Bot HTTP ${res.status}`;
+    if (!configured) {
       return appendMessageLog({
         memberId: params.memberId,
         memberName: params.memberName,
         phone,
         type: params.type,
-        status: res.status === 503 ? "bot_offline" : "failed",
+        status: "bot_offline",
         message: params.message,
-        error: errMsg,
+        error: "WHATSAPP_BOT_URL is not configured in environment variables.",
       });
     }
 
-    return appendMessageLog({
-      memberId: params.memberId,
-      memberName: params.memberName,
-      phone,
-      type: params.type,
-      status: data.queued ? "queued" : "sent",
-      message: params.message,
-      error: null,
-    });
-  } catch (err) {
-    return appendMessageLog({
-      memberId: params.memberId,
-      memberName: params.memberName,
-      phone,
-      type: params.type,
-      status: "bot_offline",
-      message: params.message,
-      error: err instanceof Error ? err.message : "Failed to reach WhatsApp bot service",
-    });
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30000);
+
+      const res = await fetch(`${url}/send`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(secret ? { "x-bot-secret": secret } : {}),
+        },
+        body: JSON.stringify({
+          to: phone,
+          message: params.message,
+          instant: Boolean(params.instant),
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timer);
+
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        queued?: boolean;
+        error?: string;
+      };
+
+      if (!res.ok || data.ok === false) {
+        const errMsg = data.error || `Bot HTTP ${res.status}`;
+        return appendMessageLog({
+          memberId: params.memberId,
+          memberName: params.memberName,
+          phone,
+          type: params.type,
+          status: res.status === 503 ? "bot_offline" : "failed",
+          message: params.message,
+          error: errMsg,
+        });
+      }
+
+      const log = await appendMessageLog({
+        memberId: params.memberId,
+        memberName: params.memberName,
+        phone,
+        type: params.type,
+        status: data.queued ? "queued" : "sent",
+        message: params.message,
+        error: null,
+      });
+      recentSentCache.set(dedupKey, { log, at: Date.now() });
+      return log;
+    } catch (err) {
+      return appendMessageLog({
+        memberId: params.memberId,
+        memberName: params.memberName,
+        phone,
+        type: params.type,
+        status: "bot_offline",
+        message: params.message,
+        error: err instanceof Error ? err.message : "Failed to reach WhatsApp bot service",
+      });
+    }
+  })();
+
+  inFlightSends.set(dedupKey, run);
+  try {
+    return await run;
+  } finally {
+    inFlightSends.delete(dedupKey);
   }
 }
 

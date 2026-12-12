@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Users,
@@ -27,6 +27,7 @@ import {
   History,
   CheckCircle2,
   Clock,
+  Loader2,
 } from "lucide-react";
 import {
   type DashboardData,
@@ -43,6 +44,7 @@ import {
 import {
   changeOwnerPasswordFn,
   checkAuthFn,
+  clearMessageLogsFn,
   deleteMemberFn,
   deletePlanFn,
   getBotStatusFn,
@@ -127,6 +129,13 @@ function AdminDashboardPage() {
   const [newPw, setNewPw] = useState("");
   const [pwLoading, setPwLoading] = useState(false);
   const [pwMessage, setPwMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Double-click protection & button feedback states
+  const [sendingWaIds, setSendingWaIds] = useState<Record<string, boolean>>({});
+  const [sentWaIds, setSentWaIds] = useState<Record<string, boolean>>({});
+  const [clearingLogs, setClearingLogs] = useState(false);
+  const sendingWaLockRef = useRef<Set<string>>(new Set());
+  const clearingLogsLockRef = useRef(false);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -272,13 +281,44 @@ function AdminDashboardPage() {
   }
 
   async function handleSendWa(m: GymMember, kind: "welcome" | "reminder") {
-    const res = await sendMemberWhatsAppFn({ data: { memberId: m.id, kind } });
-    showToast(
-      res.log.status === "sent" || res.log.status === "queued"
-        ? `WhatsApp ${kind} sent to ${m.name}`
-        : `WhatsApp ${formatLogStatus(res.log.status)}: ${res.log.error || "WhatsApp not linked"}`,
-    );
-    await refreshDashboard();
+    const lockKey = `${m.id}:${kind}`;
+    if (sendingWaLockRef.current.has(lockKey)) return;
+    sendingWaLockRef.current.add(lockKey);
+    setSendingWaIds((prev) => ({ ...prev, [m.id]: true }));
+    try {
+      const res = await sendMemberWhatsAppFn({ data: { memberId: m.id, kind } });
+      const ok = res.log.status === "sent" || res.log.status === "queued";
+      if (ok) {
+        setSentWaIds((prev) => ({ ...prev, [m.id]: true }));
+        setTimeout(() => {
+          setSentWaIds((prev) => ({ ...prev, [m.id]: false }));
+        }, 2200);
+      }
+      showToast(
+        ok
+          ? `WhatsApp ${kind} sent to ${m.name}`
+          : `WhatsApp ${formatLogStatus(res.log.status)}: ${res.log.error || "WhatsApp not linked"}`,
+      );
+      await refreshDashboard();
+    } finally {
+      sendingWaLockRef.current.delete(lockKey);
+      setSendingWaIds((prev) => ({ ...prev, [m.id]: false }));
+    }
+  }
+
+  async function handleClearAllLogs() {
+    if (clearingLogsLockRef.current || !data?.logs.length) return;
+    if (!window.confirm("Clear ALL WhatsApp message history? Member records stay safe.")) return;
+    clearingLogsLockRef.current = true;
+    setClearingLogs(true);
+    try {
+      await clearMessageLogsFn({ data: {} });
+      showToast("WhatsApp message history cleared!");
+      await refreshDashboard();
+    } finally {
+      clearingLogsLockRef.current = false;
+      setClearingLogs(false);
+    }
   }
 
   async function handleDeletePlan(p: GymPlan) {
@@ -766,11 +806,32 @@ function AdminDashboardPage() {
 
                         <button
                           type="button"
+                          disabled={Boolean(sendingWaIds[m.id])}
                           onClick={() => void handleSendWa(m, st.daysLeft <= 2 ? "reminder" : "welcome")}
-                          className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#18181f] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-emerald-500/50 hover:text-emerald-300"
+                          className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all active:scale-95 disabled:cursor-not-allowed ${
+                            sendingWaIds[m.id]
+                              ? "border-orange-500/50 bg-orange-500/15 text-orange-300 opacity-85"
+                              : sentWaIds[m.id]
+                                ? "animate-click-pop border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+                                : "border-zinc-800 bg-[#18181f] text-zinc-200 hover:border-emerald-500/50 hover:text-emerald-300"
+                          }`}
                         >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          <span>{st.daysLeft <= 2 ? "Reminder" : "Welcome"}</span>
+                          {sendingWaIds[m.id] ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-400" />
+                          ) : sentWaIds[m.id] ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          ) : (
+                            <MessageCircle className="h-3.5 w-3.5" />
+                          )}
+                          <span>
+                            {sendingWaIds[m.id]
+                              ? "Sending..."
+                              : sentWaIds[m.id]
+                                ? "Sent!"
+                                : st.daysLeft <= 2
+                                  ? "Reminder"
+                                  : "Welcome"}
+                          </span>
                         </button>
 
                         <div className="ml-auto flex items-center gap-1.5">
@@ -1219,14 +1280,31 @@ function AdminDashboardPage() {
 
             {/* Right Column: Recent WhatsApp Delivery Logs */}
             <div className="rounded-2xl border border-zinc-800/90 bg-[#111116] p-6 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
                     Delivery Log
                   </p>
                   <h3 className="font-display text-2xl text-white">WhatsApp Message History</h3>
                 </div>
-                <span className="text-xs text-zinc-500">Latest {data?.logs.length ?? 0}</span>
+                <div className="flex items-center gap-2.5">
+                  <span className="text-xs text-zinc-500">Latest {data?.logs.length ?? 0}</span>
+                  {(data?.logs.length ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      disabled={clearingLogs}
+                      onClick={() => void handleClearAllLogs()}
+                      className="flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 active:scale-95 transition-all disabled:opacity-60"
+                    >
+                      {clearingLogs ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                      <span>{clearingLogs ? "Clearing..." : "Clear History"}</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {!data?.logs.length ? (
@@ -1335,6 +1413,10 @@ function AdminDashboardPage() {
           logs={logsByMemberId.get(historyTarget.id) ?? []}
           onClose={() => setHistoryTarget(null)}
           onSent={(msg) => {
+            showToast(msg);
+            void refreshDashboard();
+          }}
+          onCleared={(msg) => {
             showToast(msg);
             void refreshDashboard();
           }}

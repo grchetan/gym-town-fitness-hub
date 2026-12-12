@@ -23,6 +23,7 @@ import {
   verifyOwnerPassword,
 } from "./auth";
 import {
+  clearMessageLogs,
   createMember,
   deleteMember,
   deletePlan,
@@ -496,6 +497,14 @@ export const runReminderCheckNowFn = createServerFn({ method: "POST" })
     await requireOwnerSession();
     const summary = await runDailyExpiryReminders(data.forceAllTomorrow);
     return summary;
+  });
+
+export const clearMessageLogsFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ memberId: z.string().min(1).optional() }))
+  .handler(async ({ data }) => {
+    await requireOwnerSession();
+    await clearMessageLogs(data.memberId);
+    return { ok: true };
   });
 
 export type { GymMember, GymPlan };
