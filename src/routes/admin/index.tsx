@@ -654,37 +654,57 @@ function AdminDashboardPage() {
                   return (
                     <div
                       key={m.id}
-                      className="rounded-2xl border border-zinc-800/90 bg-[#111116] p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-zinc-700 transition-all"
+                      className="rounded-2xl border border-zinc-800/85 bg-gradient-to-b from-[#14141b] to-[#0f0f14] p-4 sm:p-5 flex flex-col justify-between gap-3.5 shadow-lg shadow-black/25 hover:border-zinc-700/90 transition-all"
                     >
-                      <div className="flex items-start justify-between gap-3">
+                      {/* Top Header: Identity + Expiry Badge + Edit/Delete */}
+                      <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-orange-500/25 bg-orange-500/10 font-display text-xl text-orange-400">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-orange-500/30 bg-orange-500/10 font-display text-xl text-orange-400">
                             {initials || "GT"}
                           </div>
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="font-display text-2xl leading-none text-white truncate">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="font-display text-xl sm:text-2xl leading-none text-white truncate">
                                 {m.name}
                               </h3>
-                              <span className="rounded-md border border-zinc-800 bg-[#18181f] px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
+                              <span className="rounded-md border border-zinc-800 bg-[#1a1a22] px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
                                 {m.batch}
                               </span>
                             </div>
                             <a
                               href={`tel:+${m.phone}`}
-                              className="mt-1 inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-orange-400"
+                              className="mt-1 inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-orange-400 transition-colors"
                             >
                               <Phone className="h-3 w-3" /> +{m.phone}
                             </a>
                           </div>
                         </div>
 
-                        <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold ${badgeClass}`}>
-                          {badgeLabel}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${badgeClass}`}>
+                            {badgeLabel}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setEditTarget(m)}
+                            title="Edit Member"
+                            className="rounded-lg border border-zinc-800 bg-[#18181f] p-1.5 text-zinc-400 hover:border-orange-500/50 hover:text-white active:scale-95 transition-all"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteMember(m)}
+                            title="Delete Member"
+                            className="rounded-lg border border-zinc-800 bg-[#18181f] p-1.5 text-zinc-400 hover:border-rose-500/40 hover:text-rose-400 active:scale-95 transition-all"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="grid grid-cols-3 divide-x divide-zinc-800/80 rounded-xl border border-zinc-800/80 bg-[#0c0c10] p-3 text-xs">
+                      {/* Plan / Join / Expiry Strip */}
+                      <div className="grid grid-cols-3 divide-x divide-zinc-800/80 rounded-xl border border-zinc-800/80 bg-[#0b0b10] p-3 text-xs">
                         <div className="pr-2 min-w-0">
                           <p className="text-[10px] uppercase tracking-wider text-zinc-500">Plan & Fee</p>
                           <p className="mt-0.5 font-semibold text-zinc-100 truncate">{m.planName}</p>
@@ -700,8 +720,8 @@ function AdminDashboardPage() {
                         <div className="pl-2.5 min-w-0">
                           <p className="text-[10px] uppercase tracking-wider text-zinc-500">Expires On</p>
                           <p className="mt-0.5 font-semibold text-white">{formatDisplayDate(m.expiryDate)}</p>
-                          <p className="text-[10px] text-zinc-400 truncate">
-                            1d prior: {formatDisplayDate(addDaysToDateString(m.expiryDate, -1))}
+                          <p className="text-[10px] text-zinc-500 truncate">
+                            Alert: {formatDisplayDate(addDaysToDateString(m.expiryDate, -1))}
                           </p>
                         </div>
                       </div>
@@ -720,7 +740,7 @@ function AdminDashboardPage() {
                         const lastLog = memberLogs[0];
 
                         return (
-                          <div className="space-y-2">
+                          <div className="space-y-1.5">
                             <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
                               <span
                                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${
@@ -754,9 +774,9 @@ function AdminDashboardPage() {
                             </div>
 
                             {lastLog && (
-                              <p className="text-[11px] text-zinc-400 truncate">
+                              <p className="text-[11px] text-zinc-500 truncate">
                                 Last Message:{" "}
-                                <span className="text-zinc-200 font-medium">{formatLogType(lastLog.type)}</span> ·{" "}
+                                <span className="text-zinc-300 font-medium">{formatLogType(lastLog.type)}</span> ·{" "}
                                 <span
                                   className={
                                     lastLog.status === "sent" || lastLog.status === "queued"
@@ -775,32 +795,32 @@ function AdminDashboardPage() {
 
                       {m.notes && <p className="text-xs text-zinc-400 italic">Note: {m.notes}</p>}
 
-                      {/* 1-Tap Mobile Actions */}
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      {/* Balanced 4-Button Action Bar */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5 border-t border-zinc-800/70">
                         <button
                           type="button"
                           onClick={() => setRenewTarget(m)}
-                          className="flex items-center gap-1.5 rounded-xl bg-orange-500/15 border border-orange-500/35 px-3 py-2 text-xs font-bold text-orange-300 hover:bg-orange-500 hover:text-white transition-all"
+                          className="flex items-center justify-center gap-1.5 rounded-xl bg-orange-500/15 border border-orange-500/35 px-2.5 py-2 text-xs font-bold text-orange-300 hover:bg-orange-500 hover:text-white active:scale-95 transition-all"
                         >
-                          <RefreshCw className="h-3.5 w-3.5" />
+                          <RefreshCw className="h-3.5 w-3.5 shrink-0" />
                           <span>Renew</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setBonusTarget(m)}
-                          className="flex items-center gap-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
+                          className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20 active:scale-95 transition-all"
                         >
-                          <Gift className="h-3.5 w-3.5" />
+                          <Gift className="h-3.5 w-3.5 shrink-0" />
                           <span>+Bonus</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setHistoryTarget(m)}
-                          className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#18181f] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-orange-500/50 hover:text-white"
+                          className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-[#18181f] px-2.5 py-2 text-xs font-semibold text-zinc-200 hover:border-orange-500/50 hover:text-white active:scale-95 transition-all"
                         >
-                          <History className="h-3.5 w-3.5 text-orange-400" />
+                          <History className="h-3.5 w-3.5 shrink-0 text-orange-400" />
                           <span>History ({(logsByMemberId.get(m.id) ?? []).length})</span>
                         </button>
 
@@ -808,7 +828,7 @@ function AdminDashboardPage() {
                           type="button"
                           disabled={Boolean(sendingWaIds[m.id])}
                           onClick={() => void handleSendWa(m, st.daysLeft <= 2 ? "reminder" : "welcome")}
-                          className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all active:scale-95 disabled:cursor-not-allowed ${
+                          className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all active:scale-95 disabled:cursor-not-allowed ${
                             sendingWaIds[m.id]
                               ? "border-orange-500/50 bg-orange-500/15 text-orange-300 opacity-85"
                               : sentWaIds[m.id]
@@ -817,11 +837,11 @@ function AdminDashboardPage() {
                           }`}
                         >
                           {sendingWaIds[m.id] ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-400" />
+                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-orange-400" />
                           ) : sentWaIds[m.id] ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                           ) : (
-                            <MessageCircle className="h-3.5 w-3.5" />
+                            <MessageCircle className="h-3.5 w-3.5 shrink-0" />
                           )}
                           <span>
                             {sendingWaIds[m.id]
@@ -833,25 +853,6 @@ function AdminDashboardPage() {
                                   : "Welcome"}
                           </span>
                         </button>
-
-                        <div className="ml-auto flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setEditTarget(m)}
-                            title="Edit Member"
-                            className="rounded-xl border border-zinc-800 bg-[#18181f] p-2 text-zinc-300 hover:border-orange-500/50 hover:text-white"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteMember(m)}
-                            title="Delete Member"
-                            className="rounded-xl border border-zinc-800 bg-[#18181f] p-2 text-zinc-400 hover:border-rose-500/40 hover:text-rose-400"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
                       </div>
                     </div>
                   );
