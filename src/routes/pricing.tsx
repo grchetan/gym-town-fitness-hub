@@ -10,7 +10,7 @@ export const Route = createFileRoute("/pricing")({
       {
         name: "description",
         content:
-          "Affordable monthly, quarterly, half-yearly and yearly gym membership plans in Vijay Nagar, Indore. No admission fees.",
+          "Affordable monthly, quarterly, half-yearly and yearly gym membership plans at Gym Town Fitness Hub, Silicon City / Rajendra Nagar, Indore. No admission fees.",
       },
       { property: "og:title", content: "Membership Plans — Gym Town Fitness Hub" },
       { property: "og:description", content: "Choose the perfect gym membership plan in Indore." },
@@ -75,7 +75,7 @@ function PricingPage() {
               </div>
               <h4 className="mt-4 font-display text-2xl text-white">Free Day Trial</h4>
               <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-                Not sure yet? Walk into Gym Town, Vijay Nagar and workout for a full day completely free before deciding on any plan.
+                Not sure yet? Walk into Gym Town, Silicon City / Rajendra Nagar and workout for a full day completely free before deciding on any plan.
               </p>
             </div>
           </div>

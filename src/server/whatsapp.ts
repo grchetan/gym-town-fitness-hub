@@ -30,68 +30,72 @@ export function isBotConfigured(): boolean {
 }
 
 export function buildWelcomeMessage(member: GymMember, gymName: string): string {
-  const bonusLine = member.bonusDays > 0 ? `\n🎁 *Bonus Days:* +${member.bonusDays} Extra Days` : "";
+  const bonusLine = member.bonusDays > 0 ? `\nBonus Days: +${member.bonusDays} Extra Days` : "";
   const reminderDate = addDaysToDateString(member.expiryDate, -1);
   return [
-    `🏋️‍♂️ *Welcome to ${gymName}!*`,
+    `*${gymName.toUpperCase()}*`,
+    `_Official Membership Receipt_`,
+    `--------------------------------`,
+    `Member: *${member.name}*`,
+    `Plan: *${member.planName}*`,
+    `Batch: ${member.batch}`,
+    `Amount Paid: *${formatInr(member.amountPaid)}* (${member.paymentMode})`,
+    `Start Date: ${formatDisplayDate(member.startDate)}${bonusLine}`,
+    `Valid Till: *${formatDisplayDate(member.expiryDate)}*`,
+    `--------------------------------`,
+    `Auto-Reminder: ${formatDisplayDate(reminderDate)} (1 day prior)`,
+    `Address: Silicon City / Rajendra Nagar, Indore`,
+    `Map: https://share.google/OzeHhqWYzWdJUNdVE`,
     ``,
-    `Hi *${member.name}*, your membership is now *ACTIVE*.`,
-    ``,
-    `📋 *Membership Receipt:*`,
-    `• *Plan:* ${member.planName}`,
-    `• *Batch:* ${member.batch}`,
-    `• *Paid Amount:* ${formatInr(member.amountPaid)} (${member.paymentMode})`,
-    `• *Start Date:* ${formatDisplayDate(member.startDate)}${bonusLine}`,
-    `• *Valid Till:* *${formatDisplayDate(member.expiryDate)}*`,
-    ``,
-    `⏰ Auto-reminder scheduled for *${formatDisplayDate(reminderDate)}* (1 day prior).`,
-    `📍 Vijay Nagar, Indore · Let's crush your fitness goals! 💪`,
+    `Welcome to ${gymName}. Train hard and stay consistent.`,
   ].join("\n");
 }
 
 export function buildRenewalMessage(member: GymMember, gymName: string): string {
-  const bonusLine = member.bonusDays > 0 ? `\n🎁 *Bonus Days:* +${member.bonusDays} Extra Days` : "";
+  const bonusLine = member.bonusDays > 0 ? `\nBonus Days: +${member.bonusDays} Extra Days` : "";
   const reminderDate = addDaysToDateString(member.expiryDate, -1);
   return [
-    `🔥 *Membership Renewed — ${gymName}*`,
+    `*${gymName.toUpperCase()}*`,
+    `_Membership Renewal Receipt_`,
+    `--------------------------------`,
+    `Member: *${member.name}*`,
+    `Plan: *${member.planName}*`,
+    `Amount Paid: *${formatInr(member.amountPaid)}* (${member.paymentMode})`,
+    `Valid From: ${formatDisplayDate(member.startDate)}${bonusLine}`,
+    `New Expiry Date: *${formatDisplayDate(member.expiryDate)}*`,
+    `--------------------------------`,
+    `Next Reminder: ${formatDisplayDate(reminderDate)} (1 day prior)`,
+    `Address: Silicon City / Rajendra Nagar, Indore`,
     ``,
-    `Hi *${member.name}*, your payment is received & membership has been renewed!`,
-    ``,
-    `🧾 *Renewal Receipt:*`,
-    `• *Plan:* ${member.planName}`,
-    `• *Paid Amount:* ${formatInr(member.amountPaid)} (${member.paymentMode})${bonusLine}`,
-    `• *Valid From:* ${formatDisplayDate(member.startDate)}`,
-    `• *New Expiry Date:* *${formatDisplayDate(member.expiryDate)}*`,
-    ``,
-    `⏰ Next renewal reminder: *${formatDisplayDate(reminderDate)}*.`,
-    `Keep training hard! 💪`,
+    `Thank you for renewing with ${gymName}.`,
   ].join("\n");
 }
 
 export function buildBonusMessage(member: GymMember, extraDays: number, gymName: string): string {
   return [
-    `🎁 *Bonus Days Credited — ${gymName}*`,
-    ``,
-    `Hi *${member.name}*,`,
-    `You have received *+${extraDays} Bonus Days* on your active *${member.planName}* membership!`,
-    ``,
-    `• *Updated Valid Till:* *${formatDisplayDate(member.expiryDate)}*`,
-    ``,
-    `See you on the gym floor! 💪`,
+    `*${gymName.toUpperCase()}*`,
+    `_Bonus Validity Update_`,
+    `--------------------------------`,
+    `Member: *${member.name}*`,
+    `Plan: ${member.planName}`,
+    `Bonus Credited: *+${extraDays} Extra Days*`,
+    `Updated Valid Till: *${formatDisplayDate(member.expiryDate)}*`,
+    `--------------------------------`,
+    `Address: Silicon City / Rajendra Nagar, Indore`,
   ].join("\n");
 }
 
 export function buildMemberExpiryReminder(member: GymMember, gymName: string): string {
   return [
-    `⏳ *Membership Renewal Reminder — ${gymName}*`,
-    ``,
+    `*${gymName.toUpperCase()}*`,
+    `_Membership Expiry Reminder_`,
+    `--------------------------------`,
     `Hi *${member.name}*,`,
-    `Your *${member.planName}* gym subscription is ending tomorrow (*${formatDisplayDate(member.expiryDate)}*).`,
+    `Your *${member.planName}* gym membership expires tomorrow (*${formatDisplayDate(member.expiryDate)}*).`,
     ``,
-    `Renew today at the front desk or reply here on WhatsApp to continue uninterrupted workouts & keep your streak going! 🔥`,
-    ``,
-    `Thank you,`,
-    `*Team ${gymName}* · Indore 💪`,
+    `Please renew at the front desk or reply to this message to continue uninterrupted workouts.`,
+    `--------------------------------`,
+    `Team ${gymName} · Silicon City / Rajendra Nagar, Indore`,
   ].join("\n");
 }
 
@@ -100,27 +104,27 @@ export function buildOwnerExpirySummary(
   expiredToday: GymMember[],
   gymName: string,
 ): string {
-  const lines: string[] = [`📊 *${gymName} — Daily Subscription Alert*`, ``];
+  const lines: string[] = [`*${gymName.toUpperCase()} — DAILY EXPIRY ALERT*`, `--------------------------------`, ``];
 
   if (expiringTomorrow.length > 0) {
-    lines.push(`⚠️ *Expiring Tomorrow (${expiringTomorrow.length}):*`);
+    lines.push(`*Expiring Tomorrow (${expiringTomorrow.length}):*`);
     for (const m of expiringTomorrow) {
       lines.push(
-        `• *${m.name}* (+${m.phone}) — ${m.planName} (${formatInr(m.amountPaid)}) | Ends: ${formatDisplayDate(m.expiryDate)}`,
+        `- *${m.name}* (+${m.phone}) | ${m.planName} (${formatInr(m.amountPaid)}) | Ends: ${formatDisplayDate(m.expiryDate)}`,
       );
     }
     lines.push(``);
   }
 
   if (expiredToday.length > 0) {
-    lines.push(`🔴 *Expiring Today (${expiredToday.length}):*`);
+    lines.push(`*Expiring Today (${expiredToday.length}):*`);
     for (const m of expiredToday) {
-      lines.push(`• *${m.name}* (+${m.phone}) — ${m.planName}`);
+      lines.push(`- *${m.name}* (+${m.phone}) | ${m.planName}`);
     }
     lines.push(``);
   }
 
-  lines.push(`Reminder messages have been queued to members automatically. ✅`);
+  lines.push(`Automatic reminder messages have been queued to all due members.`);
   return lines.join("\n");
 }
 
@@ -149,7 +153,7 @@ export async function sendWhatsAppViaBot(params: {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    const timer = setTimeout(() => controller.abort(), 30000);
 
     const res = await fetch(`${url}/send`, {
       method: "POST",
@@ -224,7 +228,7 @@ export async function getBotStatus(): Promise<BotStatusResult> {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const timer = setTimeout(() => controller.abort(), 15000);
     const res = await fetch(`${url}/status`, {
       headers: secret ? { "x-bot-secret": secret } : {},
       signal: controller.signal,

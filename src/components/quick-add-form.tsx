@@ -3,11 +3,11 @@ import {
   CheckCircle2,
   Calendar,
   Gift,
-  MessageCircle,
   Sparkles,
   UserPlus,
   AlertCircle,
   SlidersHorizontal,
+  Receipt,
 } from "lucide-react";
 import {
   type GymMember,
@@ -134,55 +134,94 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
   if (result) {
     const { member, welcomeLog } = result;
     const whatsappStatus = welcomeLog?.status;
-    const fallbackText = `Welcome to Gym Town Fitness Hub, ${member.name}! Your ${member.planName} plan (${formatInr(member.amountPaid)}) is active from ${formatDisplayDate(member.startDate)} to ${formatDisplayDate(member.expiryDate)}.`;
+    const waDelivered = whatsappStatus === "sent" || whatsappStatus === "queued";
+    const reminderDate = addDaysToDateString(member.expiryDate, -1);
 
     return (
-      <div className="rounded-2xl border border-emerald-500/30 bg-[#111116] p-6 sm:p-7 space-y-5">
-        <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
-            <CheckCircle2 className="h-6 w-6" />
-          </div>
-          <div>
-            <h3 className="font-display text-3xl text-white">Member Added!</h3>
-            <p className="mt-0.5 text-sm text-zinc-400">
-              <strong className="text-zinc-100">{member.name}</strong> ({member.planName}) active till{" "}
-              <strong className="text-orange-400">{formatDisplayDate(member.expiryDate)}</strong>.
-            </p>
+      <div className="rounded-2xl border border-zinc-800 bg-[#111116] p-5 sm:p-7 space-y-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+            <div>
+              <h3 className="font-display text-3xl text-white">Member Added</h3>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Saved to database · Auto-reminder scheduled for {formatDisplayDate(reminderDate)}
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-zinc-800 bg-[#18181f] p-4 text-xs space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Welcome WhatsApp:</span>
+        {/* Clean Visual Membership Receipt Card */}
+        <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-[#0c0c10]">
+          <div className="flex items-center justify-between border-b border-dashed border-zinc-800 bg-[#16161d] px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Receipt className="h-4 w-4 text-orange-400" />
+              <div>
+                <p className="font-display text-lg tracking-wider text-white leading-none">
+                  GYM TOWN FITNESS HUB
+                </p>
+                <p className="text-[10px] text-zinc-400 mt-0.5">
+                  Silicon City / Rajendra Nagar, Indore
+                </p>
+              </div>
+            </div>
             <span
-              className={`rounded-full px-2.5 py-0.5 font-bold uppercase ${
-                whatsappStatus === "sent" || whatsappStatus === "queued"
-                  ? "bg-emerald-500/15 text-emerald-400"
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                waDelivered
+                  ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
                   : !welcomeLog
-                    ? "bg-zinc-800 text-zinc-300"
-                    : "bg-amber-500/15 text-amber-300"
+                    ? "border-zinc-700 bg-zinc-800 text-zinc-300"
+                    : "border-amber-500/30 bg-amber-500/15 text-amber-300"
               }`}
             >
-              {!welcomeLog ? "Skipped" : whatsappStatus}
+              {!welcomeLog ? "WA Skipped" : waDelivered ? "WA Sent" : "WA Offline"}
             </span>
           </div>
+
+          <div className="divide-y divide-zinc-800/60 px-4 py-1 text-xs">
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-zinc-500">Member</span>
+              <span className="font-semibold text-white">{member.name} (+{member.phone})</span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-zinc-500">Plan & Batch</span>
+              <span className="font-medium text-zinc-200">{member.planName} · {member.batch}</span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-zinc-500">Amount Paid</span>
+              <span className="font-bold text-orange-400">
+                {formatInr(member.amountPaid)} ({member.paymentMode})
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-zinc-500">Validity Period</span>
+              <span className="font-semibold text-white">
+                {formatDisplayDate(member.startDate)} → {formatDisplayDate(member.expiryDate)}
+              </span>
+            </div>
+            {member.bonusDays > 0 && (
+              <div className="flex items-center justify-between py-2.5">
+                <span className="text-zinc-500">Bonus Days</span>
+                <span className="font-semibold text-emerald-400">+{member.bonusDays} Extra Days</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-zinc-500">Auto Reminder</span>
+              <span className="font-medium text-amber-300">{formatDisplayDate(reminderDate)}</span>
+            </div>
+          </div>
+
           {welcomeLog?.error && (
-            <p className="text-amber-300/90 flex items-center gap-1.5">
+            <div className="border-t border-zinc-800 bg-amber-500/5 px-4 py-2.5 text-[11px] text-amber-300 flex items-center gap-1.5">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-              <span>{welcomeLog.error}</span>
-            </p>
-          )}
-          <p className="text-zinc-400">
-            Auto Reminder Date:{" "}
-            <strong className="text-zinc-100">
-              {formatDisplayDate(addDaysToDateString(member.expiryDate, -1))}
-            </strong>{" "}
-            (1 day prior)
-          </p>
-          {welcomeLog?.message && (
-            <p className="mt-2 rounded-lg border border-zinc-800 bg-[#111116] p-2.5 text-[11px] text-zinc-300 whitespace-pre-line">
-              {welcomeLog.message}
-            </p>
+              <span>
+                {welcomeLog.error.includes("aborted")
+                  ? "Bot server took too long to wake up. Link/wake bot in WhatsApp & Logs tab."
+                  : welcomeLog.error}
+              </span>
+            </div>
           )}
         </div>
 
@@ -195,23 +234,11 @@ export function QuickAddForm({ plans, onAdded, compact = false, onClose }: Quick
             + Add Next Member
           </button>
 
-          {whatsappStatus !== "sent" && whatsappStatus !== "queued" && (
-            <a
-              href={`https://wa.me/${member.phone}?text=${encodeURIComponent(fallbackText)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
-            >
-              <MessageCircle className="h-4 w-4" />
-              Send on WhatsApp
-            </a>
-          )}
-
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-zinc-700 bg-zinc-800/70 px-4 py-3 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
+              className="rounded-xl border border-zinc-700 bg-zinc-800/70 px-5 py-3 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
             >
               Done
             </button>

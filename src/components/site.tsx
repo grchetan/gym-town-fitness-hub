@@ -25,7 +25,8 @@ export const GYM = {
   phone: "+91 98765 43210",
   whatsapp: "919876543210",
   email: "info@gymtownfitness.in",
-  address: "Plot 42, Scheme 54, Vijay Nagar, Indore, Madhya Pradesh 452010",
+  address: "Silicon City / Rajendra Nagar, Indore, Madhya Pradesh 452012",
+  mapsUrl: "https://share.google/OzeHhqWYzWdJUNdVE",
   hours: "Mon–Sat: 5:00 AM – 11:00 PM · Sun: 6:00 AM – 12:00 PM",
   socials: [
     { name: "Instagram", icon: Instagram, url: "https://instagram.com/" },
@@ -441,7 +442,7 @@ export function EnquiryForm() {
     if (!/^[0-9+\s-]{10,15}$/.test(phone)) return setErr("Please enter a valid 10-digit mobile number");
 
     setErr("");
-    const text = `🏋️ *Gym Town Fitness Hub - Enquiry*\n\n👤 *Name:* ${name}\n📞 *Phone:* ${phone}\n🎯 *Interested Plan:* ${plan}\n💬 *Goal/Message:* ${msg || "Looking for gym membership & free trial"}`;
+    const text = `*Gym Town Fitness Hub - Enquiry*\n\n*Name:* ${name}\n*Phone:* ${phone}\n*Interested Plan:* ${plan}\n*Goal/Message:* ${msg || "Looking for gym membership & free trial"}`;
     window.open(`https://wa.me/${GYM.whatsapp}?text=${encodeURIComponent(text)}`, "_blank");
     setSent(true);
     e.currentTarget.reset();

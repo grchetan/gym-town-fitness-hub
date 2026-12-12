@@ -175,7 +175,7 @@ function AdminDashboardPage() {
     void refreshBot();
     const id = setInterval(() => {
       void refreshBot();
-    }, 6000);
+    }, 3000);
     return () => clearInterval(id);
   }, [authenticated, tab, refreshBot]);
 

@@ -17,6 +17,8 @@ import {
   Star,
   Activity,
   HeartPulse,
+  MapPin,
+  Phone,
 } from "lucide-react";
 
 import h1 from "@/assets/hero1.jpg";
@@ -85,7 +87,7 @@ const slides = [
     badge: "100% Free First Day Pass",
     top: "Begin Your",
     big: "Evolution",
-    sub: "Join Vijay Nagar's top rated gym today. Claim your 1-day pass with zero obligations.",
+    sub: "Join Silicon City / Rajendra Nagar's top rated fitness center today. Claim your 1-day pass with zero obligations.",
   },
 ];
 
@@ -214,7 +216,7 @@ const amenities = [
 const reviews = [
   {
     name: "Ankit Patidar",
-    city: "Vijay Nagar, Indore",
+    city: "Silicon City, Indore",
     rating: 5,
     tag: "Lost 14 kg in 4 Months",
     text: "Joining Gym Town has been life-changing! The trainers don't just stand there — Rahul Sir corrected my posture and designed a sustainable diet that worked with my office hours. Best machines in Indore hands down.",
@@ -469,7 +471,7 @@ function Index() {
             { num: "1,500+", label: "Transformations Done", sub: "Since 2019 in Indore" },
             { num: "15+", label: "Certified Trainers", sub: "ACE & K11 qualified" },
             { num: "60+", label: "Modern Machines", sub: "Plate-loaded & Cardio" },
-            { num: "7+", label: "Years of Trust", sub: "Scheme 54, Vijay Nagar" },
+            { num: "7+", label: "Years of Trust", sub: "Silicon City, Rajendra Nagar" },
           ].map((st) => (
             <div key={st.label} className="group">
               <p className="font-display text-5xl sm:text-6xl text-primary drop-shadow-[0_0_15px_rgba(255,85,0,0.3)] transition-transform group-hover:scale-105">
@@ -823,23 +825,29 @@ function Index() {
                   Step In For A <span className="text-primary">Free Workout</span>
                 </>
               }
-              sub="Located conveniently in Vijay Nagar, Indore. Drop in any day between 5:00 AM to 11:00 PM."
+              sub="Fitness center in Silicon City / Rajendra Nagar, Indore. Drop in any day between 5:00 AM to 11:00 PM."
             />
 
             <div className="space-y-4 text-sm text-zinc-300">
-              <div className="flex items-start gap-3 rounded-xl border border-white/5 bg-[#121217] p-4">
+              <a
+                href={GYM.mapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-start gap-3 rounded-xl border border-white/5 bg-[#121217] p-4 hover:border-primary/40 transition-colors"
+              >
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  📍
+                  <MapPin className="h-5 w-5" />
                 </div>
                 <div>
                   <p className="font-semibold text-white">Hub Address</p>
                   <p className="mt-0.5 text-zinc-400">{GYM.address}</p>
+                  <p className="mt-1 text-xs text-primary font-medium">View on Google Maps →</p>
                 </div>
-              </div>
+              </a>
 
               <div className="flex items-start gap-3 rounded-xl border border-white/5 bg-[#121217] p-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  📞
+                  <Phone className="h-5 w-5" />
                 </div>
                 <div>
                   <p className="font-semibold text-white">Direct Phone</p>
@@ -849,7 +857,7 @@ function Index() {
 
               <div className="flex items-start gap-3 rounded-xl border border-white/5 bg-[#121217] p-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  ⏰
+                  <Clock className="h-5 w-5" />
                 </div>
                 <div>
                   <p className="font-semibold text-white">Workout Hours</p>

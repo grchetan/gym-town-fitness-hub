@@ -151,6 +151,10 @@ async function startWhatsAppSocket() {
       version,
       logger,
       auth: state,
+      syncFullHistory: false,
+      markOnlineOnConnect: false,
+      connectTimeoutMs: 60000,
+      defaultQueryTimeoutMs: 20000,
       browser: ["Gym Town Fitness Hub", "Chrome", "1.0.0"],
     });
 
@@ -326,8 +330,13 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (instant) {
-        const jid = await resolveRecipientJid(to);
-        await sock.sendMessage(jid, { text: message });
+        let jid = formatJid(to);
+        try {
+          await sock.sendMessage(jid, { text: message });
+        } catch {
+          jid = await resolveRecipientJid(to);
+          await sock.sendMessage(jid, { text: message });
+        }
         console.log(`[Instant Sent] -> ${jid}`);
         return sendJson(res, 200, {
           ok: true,

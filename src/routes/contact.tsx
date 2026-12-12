@@ -9,7 +9,7 @@ export const Route = createFileRoute("/contact")({
       {
         name: "description",
         content:
-          "Book your free trial at Gym Town Fitness Hub, Scheme 54, Vijay Nagar, Indore. Call, WhatsApp or step in directly.",
+          "Book your free trial at Gym Town Fitness Hub, fitness center in Silicon City / Rajendra Nagar, Indore. Call, WhatsApp or step in directly.",
       },
       { property: "og:title", content: "Contact Gym Town Fitness Hub" },
       { property: "og:description", content: "Book your free trial session in Indore today." },
@@ -46,7 +46,14 @@ function ContactPage() {
                 <div>
                   <h4 className="font-semibold text-white">Hub Location</h4>
                   <p className="mt-1 text-sm text-zinc-400">{GYM.address}</p>
-                  <p className="mt-1 text-xs text-primary font-medium">Near Vijay Nagar Square, Easy Parking</p>
+                  <a
+                    href={GYM.mapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-block text-xs text-primary font-medium hover:underline"
+                  >
+                    Open in Google Maps (Silicon City / Rajendra Nagar) →
+                  </a>
                 </div>
               </div>
 
@@ -81,15 +88,22 @@ function ContactPage() {
             <div className="mt-8 overflow-hidden rounded-2xl border border-white/[0.08]">
               <div className="bg-[#121217] px-4 py-2.5 text-xs text-zinc-400 flex items-center justify-between border-b border-white/[0.08]">
                 <span className="flex items-center gap-1.5">
-                  <Navigation className="h-3.5 w-3.5 text-primary" /> Vijay Nagar Indore Campus
+                  <Navigation className="h-3.5 w-3.5 text-primary" /> Silicon City / Rajendra Nagar, Indore
                 </span>
-                <span className="text-emerald-400 font-bold">● Live Location</span>
+                <a
+                  href={GYM.mapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-emerald-400 font-bold hover:underline"
+                >
+                  Open Maps ↗
+                </a>
               </div>
               <iframe
-                title="Gym Town Indore Location"
+                title="Gym Town Fitness Hub Silicon City Rajendra Nagar Indore"
                 className="h-64 w-full grayscale contrast-125 invert-[0.9] opacity-85"
                 loading="lazy"
-                src="https://www.google.com/maps?q=Vijay+Nagar+Indore&output=embed"
+                src="https://www.google.com/maps?q=Gym+Town+Fitness+Hub+Silicon+City+Rajendra+Nagar+Indore&output=embed"
               />
             </div>
           </div>
