@@ -14,6 +14,7 @@ export interface BotStatusResult {
   connected: boolean;
   phoneNumber: string | null;
   qrDataUrl: string | null;
+  pairingCode: string | null;
   queueLength: number;
   error?: string;
 }
@@ -215,6 +216,7 @@ export async function getBotStatus(): Promise<BotStatusResult> {
       connected: false,
       phoneNumber: null,
       qrDataUrl: null,
+      pairingCode: null,
       queueLength: 0,
       error: "WHATSAPP_BOT_URL not set in .env",
     };
@@ -222,7 +224,7 @@ export async function getBotStatus(): Promise<BotStatusResult> {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
+    const timer = setTimeout(() => controller.abort(), 8000);
     const res = await fetch(`${url}/status`, {
       headers: secret ? { "x-bot-secret": secret } : {},
       signal: controller.signal,
@@ -235,6 +237,7 @@ export async function getBotStatus(): Promise<BotStatusResult> {
         connected: false,
         phoneNumber: null,
         qrDataUrl: null,
+        pairingCode: null,
         queueLength: 0,
         error: `Bot server responded with HTTP ${res.status}`,
       };
@@ -246,6 +249,7 @@ export async function getBotStatus(): Promise<BotStatusResult> {
       connected: Boolean(data.connected),
       phoneNumber: data.phoneNumber ?? null,
       qrDataUrl: data.qrDataUrl ?? null,
+      pairingCode: data.pairingCode ?? null,
       queueLength: Number(data.queueLength ?? 0),
     };
   } catch (err) {
@@ -254,9 +258,39 @@ export async function getBotStatus(): Promise<BotStatusResult> {
       connected: false,
       phoneNumber: null,
       qrDataUrl: null,
+      pairingCode: null,
       queueLength: 0,
       error: err instanceof Error ? err.message : "Bot service unreachable",
     };
+  }
+}
+
+export async function requestBotPairingCode(
+  phone: string,
+): Promise<{ ok: boolean; pairingCode?: string; error?: string }> {
+  const { url, secret, configured } = getBotConfig();
+  if (!configured) return { ok: false, error: "WHATSAPP_BOT_URL not configured" };
+
+  try {
+    const res = await fetch(`${url}/pair`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(secret ? { "x-bot-secret": secret } : {}),
+      },
+      body: JSON.stringify({ phone: normalizeIndianPhone(phone) }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      pairingCode?: string;
+      error?: string;
+    };
+    if (!res.ok || data.ok === false || !data.pairingCode) {
+      return { ok: false, error: data.error || `HTTP ${res.status}` };
+    }
+    return { ok: true, pairingCode: data.pairingCode };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Bot unreachable" };
   }
 }
 

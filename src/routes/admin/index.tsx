@@ -39,6 +39,7 @@ import {
   getMemberExpiryStatus,
 } from "@/lib/gym-types";
 import {
+  changeOwnerPasswordFn,
   checkAuthFn,
   deleteMemberFn,
   deletePlanFn,
@@ -47,6 +48,7 @@ import {
   logoutAllDevicesFn,
   logoutBotFn,
   logoutOwnerFn,
+  requestBotPairingCodeFn,
   runReminderCheckNowFn,
   sendMemberWhatsAppFn,
   updateSettingsFn,
@@ -111,6 +113,18 @@ function AdminDashboardPage() {
   const [autoWelcome, setAutoWelcome] = useState(true);
   const [autoReminder, setAutoReminder] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // Pairing Code & Password Change state
+  const [pairPhone, setPairPhone] = useState("");
+  const [alsoSetOwnerAlert, setAlsoSetOwnerAlert] = useState(true);
+  const [pairLoading, setPairLoading] = useState(false);
+  const [pairingCode, setPairingCode] = useState<string | null>(null);
+  const [pairError, setPairError] = useState("");
+
+  const [currPw, setCurrPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwMessage, setPwMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -917,39 +931,115 @@ function AdminDashboardPage() {
                     </div>
                     {botStatus.phoneNumber && (
                       <p className="text-xs text-zinc-300">
-                        Linked Number: <strong>+{botStatus.phoneNumber}</strong>
+                        Messages are sent from: <strong>+{botStatus.phoneNumber}</strong>
                       </p>
                     )}
                     <button
                       type="button"
                       onClick={async () => {
-                        if (!window.confirm("Disconnect current WhatsApp number from bot?")) return;
+                        if (!window.confirm("Disconnect current WhatsApp number and link a new one?")) return;
+                        setPairingCode(null);
                         await logoutBotFn();
                         await refreshBot();
                       }}
-                      className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+                      className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
                     >
-                      Disconnect / Switch Number
+                      Disconnect / Switch Sender Number
                     </button>
                   </div>
-                ) : botStatus.qrDataUrl ? (
-                  <div className="rounded-xl border border-white/10 bg-black/40 p-5 text-center space-y-3">
-                    <p className="text-xs font-semibold text-zinc-200">
-                      Open WhatsApp → Linked Devices → Link a Device & Scan:
-                    </p>
-                    <img
-                      src={botStatus.qrDataUrl}
-                      alt="WhatsApp Link QR Code"
-                      className="mx-auto h-56 w-56 rounded-xl bg-white p-2"
-                    />
-                    <p className="text-[11px] text-zinc-400">QR auto-refreshes automatically.</p>
-                  </div>
                 ) : (
-                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200 space-y-1.5">
-                    <p className="font-bold flex items-center gap-1.5">
-                      <WifiOff className="h-4 w-4" /> Bot Unreachable
-                    </p>
-                    <p>{botStatus.error || "Make sure whatsapp-bot server is running."}</p>
+                  <div className="space-y-4">
+                    {/* Option A: Link via Phone Number (8-Digit Code - Works on Single Mobile!) */}
+                    <div className="rounded-xl border border-zinc-800 bg-[#0c0c10] p-4 space-y-3">
+                      <div>
+                        <p className="text-xs font-bold text-white">
+                          Option 1: Link with Mobile Number (No 2nd Phone Needed!)
+                        </p>
+                        <p className="text-[11px] text-zinc-400 mt-0.5">
+                          Enter the gym WhatsApp number to get an 8-digit pairing code directly here.
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          value={pairPhone}
+                          onChange={(e) => setPairPhone(e.target.value)}
+                          placeholder="10-digit WhatsApp e.g. 9876543210"
+                          className="flex-1 rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-orange-500"
+                        />
+                        <button
+                          type="button"
+                          disabled={pairLoading || !pairPhone.trim()}
+                          onClick={async () => {
+                            setPairLoading(true);
+                            setPairError("");
+                            try {
+                              const res = await requestBotPairingCodeFn({
+                                data: { phone: pairPhone.trim(), alsoSetOwnerAlert },
+                              });
+                              if (res.ok && res.pairingCode) {
+                                setPairingCode(res.pairingCode);
+                                if (alsoSetOwnerAlert) void refreshDashboard();
+                              } else {
+                                setPairError(res.error || "Could not generate code");
+                              }
+                            } finally {
+                              setPairLoading(false);
+                            }
+                          }}
+                          className="shrink-0 rounded-xl bg-orange-500 hover:bg-orange-600 px-4 py-2.5 text-xs font-bold uppercase text-white disabled:opacity-50"
+                        >
+                          {pairLoading ? "Generating..." : "Get 8-Digit Code"}
+                        </button>
+                      </div>
+
+                      <label className="flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={alsoSetOwnerAlert}
+                          onChange={(e) => setAlsoSetOwnerAlert(e.target.checked)}
+                          className="accent-orange-500"
+                        />
+                        Also set this number for Owner Daily Expiry Alerts
+                      </label>
+
+                      {pairError && <p className="text-xs text-rose-400">{pairError}</p>}
+
+                      {(pairingCode || botStatus.pairingCode) && (
+                        <div className="rounded-xl border border-orange-500/40 bg-orange-500/10 p-4 text-center space-y-2">
+                          <p className="text-[11px] text-zinc-200">
+                            Open WhatsApp → <strong>Linked Devices → Link a Device → Link with phone number instead</strong> & enter:
+                          </p>
+                          <p className="font-mono text-3xl font-bold tracking-[0.2em] text-orange-300">
+                            {pairingCode || botStatus.pairingCode}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Option B: Scan QR Code */}
+                    {botStatus.qrDataUrl ? (
+                      <div className="rounded-xl border border-zinc-800 bg-[#0c0c10] p-5 text-center space-y-3">
+                        <p className="text-xs font-semibold text-zinc-200">
+                          Option 2: Scan QR Code (Linked Devices → Link a Device)
+                        </p>
+                        <img
+                          src={botStatus.qrDataUrl}
+                          alt="WhatsApp Link QR Code"
+                          className="mx-auto h-52 w-52 rounded-xl bg-white p-2"
+                        />
+                        <p className="text-[11px] text-zinc-400">QR auto-refreshes automatically.</p>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200 space-y-1.5">
+                        <p className="font-bold flex items-center gap-1.5">
+                          <WifiOff className="h-4 w-4" /> Bot Unreachable / Initializing
+                        </p>
+                        <p>{botStatus.error || "Waiting for WhatsApp bot socket..."}</p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1064,6 +1154,66 @@ function AdminDashboardPage() {
                     Log Out All Devices
                   </button>
                 </div>
+              </form>
+
+              {/* Change Owner Login Password Directly From Dashboard */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setPwLoading(true);
+                  setPwMessage(null);
+                  try {
+                    const res = await changeOwnerPasswordFn({
+                      data: { currentPassword: currPw, newPassword: newPw },
+                    });
+                    if (res.ok) {
+                      setCurrPw("");
+                      setNewPw("");
+                      setPwMessage({ ok: true, text: "Password updated & saved in database!" });
+                    } else {
+                      setPwMessage({ ok: false, text: res.error || "Could not update password" });
+                    }
+                  } finally {
+                    setPwLoading(false);
+                  }
+                }}
+                className="rounded-2xl border border-zinc-800/90 bg-[#111116] p-6 space-y-3.5"
+              >
+                <h3 className="font-display text-2xl text-white">Change Owner Password</h3>
+                <p className="text-xs text-zinc-400">
+                  Update your `/admin` login password directly here — no Vercel `.env` change needed.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <input
+                    type="password"
+                    required
+                    value={currPw}
+                    onChange={(e) => setCurrPw(e.target.value)}
+                    placeholder="Current password"
+                    className="w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-white outline-none focus:border-orange-500"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={newPw}
+                    onChange={(e) => setNewPw(e.target.value)}
+                    placeholder="New password (min 6 chars)"
+                    className="w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-white outline-none focus:border-orange-500"
+                  />
+                </div>
+                {pwMessage && (
+                  <p className={`text-xs font-semibold ${pwMessage.ok ? "text-emerald-400" : "text-rose-400"}`}>
+                    {pwMessage.text}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={pwLoading}
+                  className="rounded-xl border border-zinc-700 bg-[#18181f] hover:border-orange-500 px-5 py-2.5 text-xs font-bold uppercase text-white transition-colors"
+                >
+                  {pwLoading ? "Updating..." : "Update Admin Password"}
+                </button>
               </form>
             </div>
 

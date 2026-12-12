@@ -14,6 +14,7 @@ import {
   clearFailedLogins,
   clearOwnerSessionCookie,
   createOwnerSession,
+  hashPassword,
   isOwnerAuthenticated,
   isUsingDefaultDevPassword,
   recordFailedLogin,
@@ -32,6 +33,7 @@ import {
   listMembers,
   listMessageLogs,
   listPlans,
+  setAdminPasswordHash,
   updateMember,
   updateSettings,
   upsertPlan,
@@ -44,6 +46,7 @@ import {
   getBotStatus,
   isBotConfigured,
   logoutBotSession,
+  requestBotPairingCode,
   sendWhatsAppViaBot,
 } from "./whatsapp";
 import { ensureLocalReminderScheduler, maybeAutoCheckReminders, runDailyExpiryReminders } from "./reminders";
@@ -81,7 +84,7 @@ export const loginOwnerFn = createServerFn({ method: "POST" })
       };
     }
 
-    const check = verifyOwnerPassword(data.password);
+    const check = await verifyOwnerPassword(data.password);
     if (!check.ok) {
       const fail = recordFailedLogin();
       const extra = fail.locked
@@ -451,6 +454,41 @@ export const logoutBotFn = createServerFn({ method: "POST" }).handler(async () =
   await requireOwnerSession();
   return logoutBotSession();
 });
+
+export const requestBotPairingCodeFn = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      phone: z.string().trim().min(10).max(20),
+      alsoSetOwnerAlert: z.boolean().default(true),
+    }),
+  )
+  .handler(async ({ data }) => {
+    await requireOwnerSession();
+    const res = await requestBotPairingCode(data.phone);
+    if (res.ok && data.alsoSetOwnerAlert) {
+      await updateSettings({ ownerWhatsapp: normalizeIndianPhone(data.phone) });
+    }
+    return res;
+  });
+
+export const changeOwnerPasswordFn = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      currentPassword: z.string().min(1).max(200),
+      newPassword: z.string().min(6).max(200),
+    }),
+  )
+  .handler(async ({ data }) => {
+    await requireOwnerSession();
+    const check = await verifyOwnerPassword(data.currentPassword);
+    if (!check.ok) {
+      return { ok: false, error: check.error || "Current password is incorrect" };
+    }
+    await setAdminPasswordHash(hashPassword(data.newPassword));
+    await revokeAllOwnerSessions();
+    await createOwnerSession(true);
+    return { ok: true };
+  });
 
 export const runReminderCheckNowFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ forceAllTomorrow: z.boolean().default(false) }))

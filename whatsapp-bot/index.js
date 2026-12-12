@@ -42,6 +42,7 @@ let sock = null;
 let isConnected = false;
 let connectedPhone = null;
 let latestQrDataUrl = null;
+let latestPairingCode = null;
 let reconnecting = false;
 let authSessionStore = null;
 
@@ -167,6 +168,7 @@ async function startWhatsAppSocket() {
       if (connection === "open") {
         isConnected = true;
         latestQrDataUrl = null;
+        latestPairingCode = null;
         const rawId = sock.user?.id || "";
         connectedPhone = rawId.split(":")[0]?.split("@")[0] || null;
         console.log(`✅ WhatsApp Connected! Number: +${connectedPhone || "unknown"}`);
@@ -262,8 +264,47 @@ const server = http.createServer(async (req, res) => {
       connected: isConnected,
       phoneNumber: connectedPhone,
       qrDataUrl: latestQrDataUrl,
+      pairingCode: latestPairingCode,
       queueLength: messageQueue.length,
     });
+  }
+
+  if (req.method === "POST" && url.pathname === "/pair") {
+    try {
+      const body = await readJsonBody(req);
+      let digits = String(body.phone || "").replace(/\D/g, "");
+      if (digits.length === 10) digits = `91${digits}`;
+      if (digits.length === 11 && digits.startsWith("0")) digits = `91${digits.slice(1)}`;
+
+      if (digits.length < 11) {
+        return sendJson(res, 400, { ok: false, error: "Valid 10-digit WhatsApp number required." });
+      }
+
+      if (isConnected) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: "Bot is already connected. Disconnect first to link a new number.",
+        });
+      }
+
+      if (!sock) {
+        await startWhatsAppSocket();
+        await sleep(1500);
+      }
+
+      if (!sock) {
+        return sendJson(res, 503, { ok: false, error: "Bot socket not ready yet. Try again in 3s." });
+      }
+
+      const rawCode = await sock.requestPairingCode(digits);
+      const formatted = rawCode?.length === 8 ? `${rawCode.slice(0, 4)}-${rawCode.slice(4)}` : rawCode;
+      latestPairingCode = formatted;
+      console.log(`🔑 Pairing Code generated for +${digits}: ${formatted}`);
+      return sendJson(res, 200, { ok: true, pairingCode: formatted, phone: digits });
+    } catch (err) {
+      console.error("[Pairing Error]", err);
+      return sendJson(res, 500, { ok: false, error: err?.message || "Failed to generate pairing code" });
+    }
   }
 
   if (req.method === "POST" && url.pathname === "/send") {
@@ -323,6 +364,7 @@ const server = http.createServer(async (req, res) => {
       isConnected = false;
       connectedPhone = null;
       latestQrDataUrl = null;
+      latestPairingCode = null;
       setTimeout(() => void startWhatsAppSocket(), 1000);
       return sendJson(res, 200, { ok: true });
     } catch (err) {

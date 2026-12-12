@@ -117,7 +117,7 @@ interface LocalDbSchema {
   plans: GymPlan[];
   members: GymMember[];
   logs: MessageLog[];
-  settings: GymSettings;
+  settings: GymSettings & { adminPasswordHash?: string | null };
 }
 
 const DATA_DIR = join(process.cwd(), "data");
@@ -215,9 +215,12 @@ async function ensurePgSchema(): Promise<postgres.Sql> {
       reminder_days_before INTEGER NOT NULL DEFAULT 1,
       auto_welcome_enabled BOOLEAN NOT NULL DEFAULT TRUE,
       auto_reminder_enabled BOOLEAN NOT NULL DEFAULT TRUE,
-      session_version INTEGER NOT NULL DEFAULT 1
+      session_version INTEGER NOT NULL DEFAULT 1,
+      admin_password_hash TEXT
     );
   `;
+
+  await sql`ALTER TABLE gym_settings ADD COLUMN IF NOT EXISTS admin_password_hash TEXT;`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS message_logs (
@@ -589,13 +592,35 @@ export async function getSettings(): Promise<GymSettings> {
   };
 }
 
+export async function getAdminPasswordHash(): Promise<string | null> {
+  if (!isPostgresConfigured()) {
+    return readLocalDb().settings.adminPasswordHash ?? null;
+  }
+  const sql = await ensurePgSchema();
+  const rows = await sql`SELECT admin_password_hash FROM gym_settings WHERE id = 1 LIMIT 1`;
+  const val = rows[0]?.["admin_password_hash"];
+  return val ? String(val) : null;
+}
+
+export async function setAdminPasswordHash(hash: string): Promise<void> {
+  if (!isPostgresConfigured()) {
+    const db = readLocalDb();
+    db.settings = { ...db.settings, adminPasswordHash: hash };
+    writeLocalDb(db);
+    return;
+  }
+  const sql = await ensurePgSchema();
+  await getSettings();
+  await sql`UPDATE gym_settings SET admin_password_hash = ${hash} WHERE id = 1`;
+}
+
 export async function updateSettings(patch: Partial<GymSettings>): Promise<GymSettings> {
   const current = await getSettings();
   const updated: GymSettings = { ...current, ...patch };
 
   if (!isPostgresConfigured()) {
     const db = readLocalDb();
-    db.settings = updated;
+    db.settings = { ...db.settings, ...updated };
     writeLocalDb(db);
     return updated;
   }

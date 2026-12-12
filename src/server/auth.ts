@@ -1,5 +1,5 @@
 import "./env";
-import { createHash, createHmac, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import {
   deleteCookie,
   getCookie,
@@ -8,7 +8,7 @@ import {
   getRequestProtocol,
   setCookie,
 } from "@tanstack/react-start/server";
-import { getSettings, updateSettings } from "./db";
+import { getAdminPasswordHash, getSettings, updateSettings } from "./db";
 
 const SESSION_COOKIE_NAME = "gt_owner_session";
 const MAX_FAILED_ATTEMPTS = 5;
@@ -52,10 +52,31 @@ function safeEqualStrings(a: string, b: string): boolean {
   return timingSafeEqual(hashA, hashB);
 }
 
-export function verifyOwnerPassword(inputPassword: string): { ok: boolean; error?: string } {
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+export async function verifyOwnerPassword(
+  inputPassword: string,
+): Promise<{ ok: boolean; error?: string }> {
   const trimmed = inputPassword;
   if (!trimmed) return { ok: false, error: "Password is required" };
 
+  // 1. Check DB-stored custom password hash first (if owner changed it from /admin)
+  const dbHash = await getAdminPasswordHash().catch(() => null);
+  if (dbHash) {
+    const parts = dbHash.split(":");
+    if (parts.length === 2 && parts[0] && parts[1]) {
+      const derived = scryptSync(trimmed, parts[0], 64).toString("hex");
+      return safeEqualStrings(derived, parts[1])
+        ? { ok: true }
+        : { ok: false, error: "Incorrect password" };
+    }
+  }
+
+  // 2. Check environment variable scrypt hash or plain ADMIN_PASSWORD
   const scryptHash = process.env["ADMIN_PASSWORD_HASH"]?.trim();
   if (scryptHash) {
     const parts = scryptHash.split(":");
