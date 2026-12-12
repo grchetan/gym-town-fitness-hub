@@ -507,19 +507,19 @@ function AdminDashboardPage() {
 
       {/* Top Sticky Owner Bar */}
       <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-[#09090b]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Link
               to="/"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 font-display text-xl text-white shadow-lg shadow-orange-500/20"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 font-display text-lg sm:text-xl text-white shadow-lg shadow-orange-500/20"
             >
               GT
             </Link>
             <div className="min-w-0">
-              <h1 className="font-display text-2xl leading-none text-white truncate">
-                Gym Town <span className="text-orange-400">Admin</span>
+              <h1 className="font-display text-xl sm:text-2xl leading-none text-white whitespace-nowrap">
+                Gym Town <span className="hidden sm:inline text-orange-400">Admin</span>
               </h1>
-              <p className="text-[11px] text-zinc-400 truncate">Member Management & Billing</p>
+              <p className="hidden sm:block text-[11px] text-zinc-400 mt-0.5">Member Management & Billing</p>
             </div>
           </div>
 
@@ -528,22 +528,21 @@ function AdminDashboardPage() {
               type="button"
               disabled={refreshing}
               onClick={() => void handleManualRefresh()}
-              title="Refresh Members & Status"
-              className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151c] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 active:scale-95 transition-all disabled:opacity-60"
+              title="Refresh"
+              className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151c] p-2 sm:px-3 sm:py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 active:scale-95 transition-all disabled:opacity-60"
             >
-              <RefreshCw className={`h-3.5 w-3.5 text-orange-400 ${refreshing ? "animate-spin" : ""}`} />
+              <RefreshCw className={`h-4 w-4 sm:h-3.5 sm:w-3.5 text-orange-400 ${refreshing ? "animate-spin" : ""}`} />
               <span className="hidden lg:inline">{refreshing ? "Refreshing..." : "Refresh"}</span>
             </button>
 
             <button
               type="button"
               onClick={() => void copyQuickAddLink()}
-              title="Copy Quick-Add shortcut link"
-              className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151c] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 transition-colors"
+              title="Copy Quick-Add Link"
+              className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151c] p-2 sm:px-3 sm:py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 transition-colors"
             >
-              {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-orange-400" />}
+              {copiedLink ? <Check className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-emerald-400" /> : <Copy className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-orange-400" />}
               <span className="hidden md:inline">Copy Quick-Add</span>
-              <span className="md:hidden">Link</span>
             </button>
 
             <Link
@@ -1488,75 +1487,77 @@ function AdminDashboardPage() {
               {/* Owner Settings & Manual Trigger */}
               <form
                 onSubmit={handleSaveSettings}
-                className="rounded-2xl border border-zinc-800/90 bg-[#111116] p-6 space-y-4"
+                className="rounded-2xl border border-zinc-800/90 bg-[#111116] p-5 sm:p-6 space-y-5"
               >
                 <div className="flex items-center gap-2">
                   <Settings className="h-4 w-4 text-orange-400" />
-                  <h3 className="font-display text-2xl text-white">Reminder & Owner Settings</h3>
+                  <h3 className="font-display text-2xl text-white">Reminder & Settings</h3>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-xs text-zinc-400">
-                    Owner WhatsApp Number (receives daily expiry summary)
-                  </label>
-                  <input
-                    value={ownerWa}
-                    onChange={(e) => setOwnerWa(e.target.value)}
-                    placeholder="919876543210"
-                    required
-                    className="w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-white outline-none focus:border-orange-500"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-3.5">
                   <div>
-                    <label className="mb-1 block text-xs text-zinc-400">Gym Name in Messages</label>
+                    <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                      Owner WhatsApp
+                    </label>
                     <input
-                      value={gymName}
-                      onChange={(e) => setGymName(e.target.value)}
+                      value={ownerWa}
+                      onChange={(e) => setOwnerWa(e.target.value)}
+                      placeholder="919876543210"
                       required
                       className="w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-white outline-none focus:border-orange-500"
                     />
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs text-zinc-400">Auto-Remind Days Before</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={7}
-                      value={reminderDays}
-                      onChange={(e) => setReminderDays(e.target.value)}
-                      className="w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-white outline-none focus:border-orange-500"
-                    />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-zinc-400">Gym Name</label>
+                      <input
+                        value={gymName}
+                        onChange={(e) => setGymName(e.target.value)}
+                        required
+                        className="w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-white outline-none focus:border-orange-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-zinc-400">Remind Before (Days)</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={7}
+                        value={reminderDays}
+                        onChange={(e) => setReminderDays(e.target.value)}
+                        className="w-full rounded-xl border border-zinc-800 bg-[#18181f] px-3.5 py-2.5 text-sm text-white outline-none focus:border-orange-500"
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="space-y-2 text-xs text-zinc-300">
+                <div className="space-y-3 pt-1 text-xs text-zinc-300">
                   <label className="flex items-center gap-2.5 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={autoWelcome}
                       onChange={(e) => setAutoWelcome(e.target.checked)}
-                      className="accent-[#ff5500]"
+                      className="h-4 w-4 accent-[#ff5500]"
                     />
-                    Auto-send Welcome WhatsApp when new member joins
+                    <span>Auto Welcome on Join</span>
                   </label>
                   <label className="flex items-center gap-2.5 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={autoReminder}
                       onChange={(e) => setAutoReminder(e.target.checked)}
-                      className="accent-[#ff5500]"
+                      className="h-4 w-4 accent-[#ff5500]"
                     />
-                    Auto-send Daily Expiry Reminder (1 day prior at 9:00 AM IST)
+                    <span>Auto Daily Reminder (9 AM)</span>
                   </label>
                 </div>
 
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <button
                     type="submit"
                     disabled={savingSettings}
-                    className="rounded-xl bg-orange-500 hover:bg-orange-600 px-6 py-2.5 font-display text-lg uppercase text-white transition-all active:scale-95"
+                    className="rounded-xl bg-orange-500 hover:bg-orange-600 px-5 py-3 font-display text-lg uppercase text-white transition-all active:scale-95"
                   >
                     {savingSettings ? "Saving..." : "Save Settings"}
                   </button>
@@ -1572,64 +1573,65 @@ function AdminDashboardPage() {
                         dryRun: false,
                       })
                     }
-                    className="flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-[#18181f] px-4 py-2.5 text-xs font-bold text-zinc-200 hover:border-orange-500 active:scale-95 transition-all disabled:opacity-60"
+                    className="flex items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-[#18181f] px-4 py-3 text-xs font-bold text-zinc-200 hover:border-orange-500 active:scale-95 transition-all disabled:opacity-60"
                   >
                     <Send className={`h-3.5 w-3.5 text-orange-400 ${reminderRunning ? "animate-pulse" : ""}`} />
-                    <span>{reminderRunning ? "Checking..." : "Test Auto 1-Day Reminder"}</span>
+                    <span>{reminderRunning ? "Checking..." : "Test 1-Day Auto"}</span>
                   </button>
                 </div>
 
                 {/* Advance Manual Multi-Day Reminder Engine */}
-                <div className="mt-2 rounded-xl border border-zinc-800 bg-[#0c0c10] p-4 space-y-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
-                      Advance Manual Reminder
+                <div className="rounded-2xl border border-zinc-800 bg-[#0c0c10] p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-orange-400">
+                      Manual Reminder
                     </p>
-                    <p className="text-xs text-zinc-400 mt-0.5">
-                      Checks database expiry dates & sends tailored WhatsApp reminders (e.g. 5 days left / tomorrow / today).
-                    </p>
+                    <span className="text-[11px] text-zinc-500">By expiry window</span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {[1, 3, 5, 7].map((d) => (
                       <button
                         key={d}
                         type="button"
                         onClick={() => setManualRemindDays(String(d))}
-                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-all active:scale-95 ${
+                        className={`rounded-xl border py-2 text-xs font-bold transition-all active:scale-95 ${
                           Number(manualRemindDays) === d
                             ? "border-orange-500 bg-orange-500/20 text-orange-300"
                             : "border-zinc-800 bg-[#16161d] text-zinc-400 hover:text-zinc-200"
                         }`}
                       >
-                        {d === 1 ? "Tomorrow (1d)" : `Within ${d} Days`}
+                        {d === 1 ? "1 Day" : `${d} Days`}
                       </button>
                     ))}
-                    <div className="flex items-center gap-1.5 ml-auto">
-                      <span className="text-[11px] text-zinc-500">Custom:</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-[#14141c] px-3.5 py-2.5">
+                    <span className="text-xs text-zinc-400">Custom Days</span>
+                    <div className="flex items-center gap-2">
                       <input
                         type="number"
                         min={0}
                         max={30}
                         value={manualRemindDays}
                         onChange={(e) => setManualRemindDays(e.target.value)}
-                        className="w-16 rounded-lg border border-zinc-800 bg-[#18181f] px-2.5 py-1 text-xs text-white outline-none focus:border-orange-500"
+                        className="w-16 rounded-lg border border-zinc-700 bg-[#18181f] px-2.5 py-1 text-center text-xs font-semibold text-white outline-none focus:border-orange-500"
                       />
-                      <span className="text-[11px] text-zinc-500">days</span>
+                      <span className="text-xs text-zinc-500">days</span>
                     </div>
                   </div>
 
-                  <label className="flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer">
+                  <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={manualRemindForce}
                       onChange={(e) => setManualRemindForce(e.target.checked)}
-                      className="accent-[#ff5500]"
+                      className="h-4 w-4 accent-[#ff5500]"
                     />
-                    Re-send even if already reminded earlier for this expiry date
+                    <span>Include already reminded</span>
                   </label>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                     <button
                       type="button"
                       disabled={reminderRunning}
@@ -1641,10 +1643,10 @@ function AdminDashboardPage() {
                           dryRun: true,
                         })
                       }
-                      className="flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-[#18181f] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-orange-500 active:scale-95 transition-all disabled:opacity-60"
+                      className="flex items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-[#18181f] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-orange-500 active:scale-95 transition-all disabled:opacity-60"
                     >
                       <Search className="h-3.5 w-3.5 text-orange-400" />
-                      <span>Preview Due Members</span>
+                      <span>Preview Due</span>
                     </button>
 
                     <button
@@ -1658,7 +1660,7 @@ function AdminDashboardPage() {
                           dryRun: false,
                         })
                       }
-                      className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white active:scale-95 transition-all disabled:opacity-60"
+                      className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white active:scale-95 transition-all disabled:opacity-60"
                     >
                       {reminderRunning ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1668,7 +1670,7 @@ function AdminDashboardPage() {
                       <span>
                         {reminderRunning
                           ? "Sending..."
-                          : `Send Reminders (≤${Math.max(0, Math.min(30, Number(manualRemindDays) || 0))}d)`}
+                          : `Send (≤${Math.max(0, Math.min(30, Number(manualRemindDays) || 0))}d)`}
                       </span>
                     </button>
                   </div>
@@ -1731,14 +1733,14 @@ function AdminDashboardPage() {
                   </div>
                 )}
 
-                <div className="pt-2 border-t border-white/[0.06] flex justify-between items-center text-xs">
-                  <span className="text-zinc-500">Security: Revoke saved logins everywhere</span>
+                <div className="pt-3 border-t border-white/[0.06] flex justify-between items-center text-xs">
+                  <span className="text-zinc-500">All Devices</span>
                   <button
                     type="button"
                     onClick={() => void handleLogoutAllDevices()}
                     className="text-rose-400 hover:underline font-semibold"
                   >
-                    Log Out All Devices
+                    Log Out All
                   </button>
                 </div>
               </form>
