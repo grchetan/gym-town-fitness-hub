@@ -126,13 +126,23 @@ const LOCAL_DB_FILE = join(DATA_DIR, "gym-db.json");
 let sqlClient: postgres.Sql | null = null;
 let pgInitialized = false;
 
+function getDatabaseUrl(): string {
+  return (
+    process.env["DATABASE_URL"]?.trim() ||
+    process.env["POSTGRES_URL"]?.trim() ||
+    process.env["POSTGRES_URL_NON_POOLING"]?.trim() ||
+    process.env["SUPABASE_DB_URL"]?.trim() ||
+    ""
+  );
+}
+
 export function isPostgresConfigured(): boolean {
-  return Boolean(process.env["DATABASE_URL"]?.trim());
+  return Boolean(getDatabaseUrl());
 }
 
 function getSql(): postgres.Sql {
   if (!sqlClient) {
-    const url = process.env["DATABASE_URL"]?.trim();
+    const url = getDatabaseUrl();
     if (!url) {
       throw new Error("DATABASE_URL is not configured");
     }
@@ -248,7 +258,16 @@ async function ensurePgSchema(): Promise<postgres.Sql> {
   return sql;
 }
 
+function assertLocalWritableFs(): void {
+  if (process.env["VERCEL"] || process.cwd().startsWith("/var/task")) {
+    throw new Error(
+      "DATABASE_URL is missing in Vercel! Go to Vercel → Project Settings → Environment Variables, add DATABASE_URL (Supabase Pooler URI), and click Redeploy.",
+    );
+  }
+}
+
 function readLocalDb(): LocalDbSchema {
+  assertLocalWritableFs();
   if (!existsSync(DATA_DIR)) {
     mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -273,6 +292,7 @@ function readLocalDb(): LocalDbSchema {
 }
 
 function writeLocalDb(db: LocalDbSchema): void {
+  assertLocalWritableFs();
   if (!existsSync(DATA_DIR)) {
     mkdirSync(DATA_DIR, { recursive: true });
   }
